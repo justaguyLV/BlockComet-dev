@@ -15,11 +15,11 @@ const DEFAULTS = {
   tagline: "لانشر Minecraft: Java Edition للأندرويد، بإصدارات Fabric جاهزة وواجهة عربية كاملة وتخصيص عميق.",
   platform: "Android 6.0 أو أحدث",
   notice: "",
-  about: "BlockComet لانشر لتشغيل Minecraft: Java Edition على الأندرويد، مبني على Copper Launcher ومرخّص LGPL-3.0.\n\nلازم عندك حساب Minecraft: Java Edition يملك اللعبة، واللانشر غير تابع لـ Mojang أو Microsoft.",
-  features: "⚡ إصدارات جاهزة — عند أول تشغيل يجهّز لك إصدارات Meteor لـ 1.20.1 و1.20.2 و1.20.4 و1.20.6 و1.21.1 وأحدث ما توفّر\n🧩 مودات الأداء — Fabric وFabric API وMeteor Client مع FerriteCore وLithium وModernFix وKrypton وغيرها\n🎨 Color Studio — عشرة ألوان بقيم hex/RGB وست قوالب جاهزة ومعاينة مباشرة (الألوان الدقيقة تحتاج Android 11 أو أحدث)\n🔤 خطوط وخلفيات — 20 خطًا جاهزًا واستيراد أي خط TTF/OTF، وخلفية صورة أو GIF أو فيديو\n🔗 شارك مظهرك — صدّر ألوانك وخطك ولغتك وخلفيتك في ملف واحد ويستورده صديقك\n🌍 46 لغة — وواجهة عربية كاملة من اليمين لليسار بخط Tajawal",
+  about: "BlockComet لانشر لتشغيل Minecraft: Java Edition على الأندرويد، مبني على Copper Launcher ومرخّص LGPL-3.0.\n\nتقدر تلعب بحساب محلي بالاسم فقط، أو بحساب Microsoft. ماينكرافت نفسها غير مضمّنة في ملف اللانشر، واللانشر غير تابع لـ Mojang أو Microsoft.",
+  features: "[bolt] إصدارات جاهزة — عند أول تشغيل يجهّز لك إصدارات Meteor لـ 1.20.1 و1.20.2 و1.20.4 و1.20.6 و1.21.1 وأحدث ما توفّر، مع Fabric وFabric API\n[user] حساب محلي — اكتب اسمك والعب بدون تسجيل دخول Microsoft، أو ادخل بحساب Microsoft إذا تحب\n[skin] محرر السكنات — اختر سكنًا من المكتبة بضغطة واحدة، وشاركه ليراه لاعبو BlockComet الآخرون\n[palette] Color Studio — عشرة ألوان بقيم hex/RGB وست قوالب جاهزة ومعاينة مباشرة (الألوان الدقيقة تحتاج Android 11 أو أحدث)\n[font] خطوط وخلفيات — 20 خطًا جاهزًا واستيراد أي خط TTF/OTF، وخلفية صورة أو GIF أو فيديو\n[share] شارك مظهرك — صدّر ألوانك وخطك ولغتك وخلفيتك في ملف واحد ويستورده صديقك\n[package] تصفّح المحتوى — ثبّت المودات والعوالم (منها عوالم CurseForge) من داخل اللانشر\n[video] تسجيل الفيديو — سجّل لعبك من داخل اللعبة وشاهد تسجيلاتك في «My videos»\n[globe] 46 لغة — وواجهة عربية كاملة من اليمين لليسار بخط Tajawal",
   notes: "",
-  steps: "حمّل ملف APK من زر التحميل\nافتح الملف، وإذا طلب النظام فعّل «التثبيت من هذا المصدر»\nثبّت اللانشر وافتحه وسجّل دخولك بحساب Microsoft\nاختر إصدارًا من الشريط السفلي واضغط Play",
-  faq: "هل اللانشر مجاني؟\nنعم، برنامج حر مرخّص LGPL-3.0، لكن لازم تملك Minecraft: Java Edition.\n\nهل يشتغل على جوالي؟\nيحتاج Android 6.0 أو أحدث. جُرّب على محاكي Android 11 ولم يُختبر على أجهزة كثيرة، فإذا واجهتك مشكلة بلّغ عنها مع نوع جهازك.\n\nما هو Meteor Client؟\nعميل مفتوح المصدر للاعبين، وبعض السيرفرات تمنعه. استخدامه على مسؤوليتك والتزم بقوانين كل سيرفر.\n\nكيف أبلّغ عن مشكلة؟\nاضغط «بلّغ عن مشكلة» أسفل الصفحة واختر القسم وأرفق صورة إذا تحب.",
+  steps: "حمّل ملف APK من زر التحميل\nافتح الملف، وإذا طلب النظام فعّل «التثبيت من هذا المصدر»\nثبّت اللانشر وافتحه، ثم اختر «حساب محلي» واكتب اسمك، أو سجّل دخولك بحساب Microsoft\nاختر إصدارًا من الشريط السفلي واضغط Play",
+  faq: "هل اللانشر مجاني؟\nنعم، برنامج حر مرخّص LGPL-3.0.\n\nهل لازم حساب Microsoft؟\nلا، تقدر تدخل بحساب محلي وتكتب اسمك وتلعب. حساب Microsoft يفيدك مع السيرفرات الأونلاين اللي تتحقق من الحساب.\n\nهل يشتغل على جوالي؟\nيحتاج Android 6.0 أو أحدث. جُرّب على محاكي Android 11 ولم يُختبر على أجهزة كثيرة، فإذا واجهتك مشكلة بلّغ عنها مع نوع جهازك.\n\nكيف أغيّر شكل اللانشر؟\nمن الإعدادات ثم مظهر اللانشر: Color Studio والخطوط والخلفية.\n\nما هو Meteor Client؟\nعميل مفتوح المصدر للاعبين، وبعض السيرفرات تمنعه. استخدامه على مسؤوليتك والتزم بقوانين كل سيرفر.\n\nكيف أبلّغ عن مشكلة؟\nاضغط «بلّغ عن مشكلة» أسفل الصفحة واختر القسم وأرفق صورة إذا تحب.",
   footer: "BlockComet غير تابع لـ Mojang أو Microsoft.",
 };
 const SEC = {
@@ -40,13 +40,34 @@ const hostsOf = (st) => (Array.isArray(st.hosts) && st.hosts.length ? st.hosts :
 const lines = (s) => norm(s).split("\n").map((x) => x.trim()).filter(Boolean);
 const paras = (s) => norm(s).split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean);
 
+const ICONS = {
+  bolt: '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
+  user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  skin: '<path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/>',
+  palette: '<path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z"/><circle cx="13.5" cy="6.5" r=".6"/><circle cx="17.5" cy="10.5" r=".6"/><circle cx="6.5" cy="12.5" r=".6"/><circle cx="8.5" cy="7.5" r=".6"/>',
+  font: '<path d="M4 7V4h16v3M9 20h6M12 4v16"/>',
+  share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/>',
+  globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
+  package: '<path d="m16.5 9.4-9-5.2M21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7l7 4a2 2 0 0 0 2 0l7-4a2 2 0 0 0 1-1.7zM3.3 7 12 12l8.7-5M12 22V12"/>',
+  video: '<path d="m22 8-6 4 6 4V8z"/><rect x="2" y="6" width="14" height="12" rx="2"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/>',
+  star: '<path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.2L5.8 21 7 14.2 2 9.3l6.9-1z"/>',
+  heart: '<path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z"/>',
+  code: '<path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/>',
+  mobile: '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/>',
+  shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+  sparkles: '<path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/>',
+};
+const iconSvg = (n) => '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[n] || ICONS.sparkles) + "</svg>";
+// a feature line is "[icon] title — description"; any emoji typed at the start is dropped so the page keeps one clean icon style
 function featuresHtml(s) {
   return lines(s).map((l) => {
-    const m = /^(\p{Extended_Pictographic}[\uFE0F\u200D\p{Extended_Pictographic}]*)\s*(.*)$/u.exec(l);
-    const icon = m ? m[1] : "✦", rest = m ? m[2] : l;
+    let name = "sparkles", rest = l;
+    const m = /^\[([a-z]+)\]\s*(.*)$/.exec(l);
+    if (m) { name = m[1]; rest = m[2]; } else rest = l.replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, "");
     const i = rest.search(/\s[—–]\s/);
     const title = i < 0 ? rest : rest.slice(0, i), desc = i < 0 ? "" : rest.slice(i).replace(/^\s[—–]\s/, "");
-    return '<div class="fc"><div class="ic">' + esc(icon) + '</div><div><b>' + esc(title) + '</b>' + (desc ? '<p>' + esc(desc) + '</p>' : '') + '</div></div>';
+    return '<div class="fc"><div class="ic">' + iconSvg(name) + '</div><div><b>' + esc(title) + '</b>' + (desc ? '<p>' + esc(desc) + '</p>' : '') + '</div></div>';
   }).join("");
 }
 function notesHtml(s) {
@@ -92,7 +113,7 @@ body{padding-bottom:104px}
 .fg{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
 .fc{display:flex;gap:12px;align-items:flex-start;padding:14px;border-radius:16px;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(12px);transition:transform .2s,border-color .2s}
 .fc:hover{transform:translateY(-3px);border-color:rgba(94,231,255,.4)}
-.fc .ic{flex:none;width:44px;height:44px;border-radius:13px;display:grid;place-items:center;font-size:22px;background:linear-gradient(135deg,rgba(94,231,255,.2),rgba(139,92,246,.3));border:1px solid rgba(139,92,246,.4)}
+.fc .ic{flex:none;width:44px;height:44px;border-radius:13px;display:grid;place-items:center;color:var(--cy);background:linear-gradient(135deg,rgba(94,231,255,.2),rgba(139,92,246,.3));border:1px solid rgba(139,92,246,.4)}
 .fc b{display:block;margin-bottom:2px}.fc p{margin:0;font-size:14px;line-height:1.7;color:var(--mut)}
 .tl{border-inline-start:2px solid var(--line);padding-inline-start:18px;margin-inline-start:6px}
 .tl h3{position:relative;margin:18px 0 8px;font-size:17px;color:var(--cy)}
@@ -134,7 +155,7 @@ export async function downloadPage(env) {
     paras(c.faq).length ? '<section class="sec"><h2>أسئلة شائعة</h2>' + faqHtml(c.faq) + "</section>" : "",
   ].join("");
   const title = esc(c.name) + (c.version ? " " + esc(c.version) : "") + " — تحميل";
-  const html = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#07060f"><title>' + title + '</title><meta name="description" content="' + esc(c.tagline) + '"><meta property="og:title" content="' + title + '"><meta property="og:description" content="' + esc(c.tagline) + '"><meta property="og:type" content="website"><style nonce="' + nonce + '">' + BASE_CSS + PAGE_CSS + '</style></head><body class="in"><main class="wrap"><header class="hero">' + LOGO + '<h1 class="hname">' + esc(c.name) + '</h1><p class="tagl">' + esc(c.tagline) + '</p><div class="chips">' + chips + "</div>" + (c.notice ? '<div class="notice">' + esc(c.notice) + "</div>" : "") + cta + '<p class="sub">ملف APK' + (c.size ? " · " + esc(c.size) : "") + (c.platform ? " · " + esc(c.platform) : "") + "</p></header>" + sections + '<footer class="foot"><div class="row"><a class="btn" href="/report">بلّغ عن مشكلة</a></div><p>' + esc(c.footer) + "</p></footer></main>" + (url ? '<div class="stick"><span>' + esc(c.name) + (c.version ? " " + esc(c.version) : "") + '</span><a class="cta" href="' + esc(url) + '" rel="noopener noreferrer nofollow">' + btn + "</a></div>" : "") + "</body></html>";
+  const html = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#07060f"><title>' + title + '</title><meta name="description" content="' + esc(c.tagline) + '"><meta property="og:title" content="' + title + '"><meta property="og:description" content="' + esc(c.tagline) + '"><meta property="og:type" content="website"><style nonce="' + nonce + '">' + BASE_CSS + PAGE_CSS + '</style></head><body class="in"><main class="wrap"><header class="hero">' + LOGO + '<h1 class="hname">' + esc(c.name) + '</h1><p class="tagl">' + esc(c.tagline) + '</p><div class="chips">' + chips + "</div>" + (c.notice ? '<div class="notice">' + esc(c.notice) + "</div>" : "") + cta + '<p class="sub">ملف APK' + (c.size ? " · " + esc(c.size) : "") + (c.platform ? " · " + esc(c.platform) : "") + "</p></header>" + sections + '<footer class="foot"><div class="row"><a class="btn" href="/report">بلّغ عن مشكلة</a></div><p>' + esc(c.footer) + "</p></footer></main>" + (url ? '<div class="stick"><span>' + (c.version ? "الإصدار " + esc(c.version) : "BlockComet") + '</span><a class="cta" href="' + esc(url) + '" rel="noopener noreferrer nofollow">' + btn + "</a></div>" : "") + "</body></html>";
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "content-security-policy": csp, ...SEC } });
 }
 

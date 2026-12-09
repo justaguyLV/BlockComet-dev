@@ -441,17 +441,17 @@ const st=el("select",{},el("option",{value:"all"},"كل الحالات"),...Obje
 const ct=el("select",{},el("option",{value:"all"},"كل الأقسام"),...Object.keys(RC).map(k=>el("option",{value:k},RC[k])));
 const list=el("div",{class:"card"});
 const paint=()=>{const rows=all.filter(r=>(st.value==="all"||r.s===st.value)&&(ct.value==="all"||r.c===ct.value));
-list.replaceChildren(...(rows.length?rows.map(r=>el("div",{class:"it"},el("div",{},el("span",{class:"tag"+(r.s==="new"?"":" off")},RS[r.s]||r.s)," ",el("span",{class:"tag"},RC[r.c]||r.c),r.i?el("span",{class:"tag"},"📎 صورة"):"",el("div",{class:"m"},ago(r.t)),el("div",{class:"tx"},r.x)),el("button",{class:"s",onclick:()=>reportDetail(r.id)},"فتح"))):[el("div",{class:"m"},"ما في بلاغات")]))};
+list.replaceChildren(...(rows.length?rows.map(r=>el("div",{class:"it"},el("div",{},el("span",{class:"tag"+(r.s==="new"?"":" off")},RS[r.s]||r.s)," ",el("span",{class:"tag"},RC[r.c]||r.c),r.i?el("span",{class:"tag"},"صورة"):"",el("div",{class:"m"},ago(r.t)),el("div",{class:"tx"},r.x)),el("button",{class:"s",onclick:()=>reportDetail(r.id)},"فتح"))):[el("div",{class:"m"},"ما في بلاغات")]))};
 st.onchange=paint;ct.onchange=paint;paint();box.replaceChildren(el("div",{class:"row"},st,ct,el("button",{class:"s",onclick:()=>FN.reports()},"تحديث")),list)};
 call("reports").then(d=>{RNEW=(d.reports||[]).filter(r=>r.s==="new").length;draw()}).catch(()=>{});
-const DF=[["url","رابط التحميل (MediaFire أو غيره)","link","input"],["version","رقم الإصدار (مثل 1.2.0)","link","input"],["date","تاريخ الإصدار","link","input"],["size","حجم الملف (مثل 85 MB)","link","input"],["btn","نص زر التحميل","link","input"],["name","اسم اللانشر","content","input"],["tagline","وصف قصير تحت الاسم","content","input"],["platform","المنصة / المتطلبات","content","input"],["notice","إعلان أعلى الصفحة (اتركه فارغًا لإخفائه)","content","input"],["about","عن اللانشر: فقرات يفصل بينها سطر فارغ","content","area"],["features","المميزات: سطر لكل ميزة بصيغة «🎨 العنوان — الوصف»","content","area"],["notes","ما الجديد: «## اسم الإصدار» عنوان، و«- » نقطة (اتركه فارغًا لإخفاء القسم)","content","area"],["steps","خطوات التثبيت: سطر لكل خطوة","content","area"],["faq","الأسئلة الشائعة: السؤال في سطر ثم الجواب، وسطر فارغ بين كل سؤال","content","area"],["footer","النص أسفل الصفحة","content","input"]];
+const DF=[["url","رابط التحميل (MediaFire أو غيره)","link","input"],["version","رقم الإصدار (مثل 1.2.0)","link","input"],["date","تاريخ الإصدار","link","input"],["size","حجم الملف (مثل 85 MB)","link","input"],["btn","نص زر التحميل","link","input"],["name","اسم اللانشر","content","input"],["tagline","وصف قصير تحت الاسم","content","input"],["platform","المنصة / المتطلبات","content","input"],["notice","إعلان أعلى الصفحة (اتركه فارغًا لإخفائه)","content","input"],["about","عن اللانشر: فقرات يفصل بينها سطر فارغ","content","area"],["features","المميزات: سطر لكل ميزة بصيغة «[palette] العنوان — الوصف». الأيقونات المتاحة: bolt user skin palette font share globe package video download star heart code mobile shield sparkles","content","area"],["notes","ما الجديد: «## اسم الإصدار» عنوان، و«- » نقطة (اتركه فارغًا لإخفاء القسم)","content","area"],["steps","خطوات التثبيت: سطر لكل خطوة","content","area"],["faq","الأسئلة الشائعة: السؤال في سطر ثم الجواب، وسطر فارغ بين كل سؤال","content","area"],["footer","النص أسفل الصفحة","content","input"]];
 FN.download=async function(){const d=await call("site");if(d.error){box.replaceChildren(el("div",{class:"card"},d.error));return}
 const inputs={};const parts=[];
 parts.push(el("div",{class:"card"},kv("رابط الصفحة للناس",location.origin+"/download"),d.t?kv("آخر تعديل",(d.by||"—")+" · "+ago(d.t)):"",el("div",{class:"row"},el("button",{class:"s",onclick:()=>window.open("/download","_blank")},"معاينة الصفحة"))));
 const mk=(grp,title)=>{const c=el("div",{class:"card"},el("div",{},title));for(const [k,lab,g,t] of DF){if(g!==grp)continue;const i=t==="area"?el("textarea",{}):el("input",{});i.value=d.cfg[k]||"";inputs[k]=i;c.append(el("div",{class:"m"},lab),i)}return c};
-if(d.canLink)parts.push(mk("link","🔗 رابط التحميل والإصدار"));
-if(d.canSite)parts.push(mk("content","📝 محتوى الصفحة"));
-let hostsIn=null;if(d.admin){hostsIn=el("textarea",{});hostsIn.value=d.hosts||"";parts.push(el("div",{class:"card"},el("div",{},"🛡️ المواقع المسموحة لروابط الستاف"),el("div",{class:"m"},"موقع في كل سطر. الستاف يقدرون يحطون روابط من هذه المواقع فقط، وأنت تقدر تحط أي رابط https."),hostsIn))}
+if(d.canLink)parts.push(mk("link","رابط التحميل والإصدار"));
+if(d.canSite)parts.push(mk("content","محتوى الصفحة"));
+let hostsIn=null;if(d.admin){hostsIn=el("textarea",{});hostsIn.value=d.hosts||"";parts.push(el("div",{class:"card"},el("div",{},"المواقع المسموحة لروابط الستاف"),el("div",{class:"m"},"موقع في كل سطر. الستاف يقدرون يحطون روابط من هذه المواقع فقط، وأنت تقدر تحط أي رابط https."),hostsIn))}
 parts.push(el("div",{class:"row"},el("button",{onclick:async()=>{const fields={};for(const [k,,g] of DF){if((g==="link"&&d.canLink)||(g==="content"&&d.canSite))fields[k]=inputs[k].value}const x=await call("site-save",{fields,hosts:hostsIn?hostsIn.value:undefined});if(x.error)alert(x.error);else{alert(x.changed&&x.changed.length?"تم الحفظ":"ما في تغيير");FN.download()}}},"حفظ")));
 box.replaceChildren(...parts)};
 const permBoxes=cur=>{const w=el("div",{class:"perms"});const cbs={};for(const k of Object.keys(PL)){const c=el("input",{type:"checkbox"});c.checked=!!cur[k];cbs[k]=c;w.append(el("label",{class:"it"},el("span",{},PL[k]),c))}return{w,get:()=>{const o={};for(const k in cbs)o[k]=cbs[k].checked;return o}}};
@@ -477,7 +477,7 @@ async function unlock(pw){const k=await deriveKey(pw);CH.key=k;CH.fp=await fpOf(
 function lockChat(){CH.key=null;CH.fp="";try{sessionStorage.removeItem("bc_chat_pw")}catch(e){}for(const m of CH.msgs)m._p=undefined}
 function chatRender(){if(cur!=="chat"||!CH.list||!CH.key)return;const atEnd=CH.list.scrollHeight-CH.list.scrollTop-CH.list.clientHeight<60;
 CH.who.textContent="متصلون الآن: "+(CH.online.join("، ")||"—");
-CH.list.replaceChildren(...CH.msgs.map(m=>el("div",{class:"msg"+(m.by===ME.name?" me":"")},el("div",{class:"m"},m.by+(m.role==="admin"?" (مطوّر)":"")+"  ·  "+hhmm(m.t),ME.role==="admin"?el("button",{class:"s",onclick:()=>{if(CH.ws&&CH.ws.readyState===1)CH.ws.send(JSON.stringify({type:"del",id:m.id}))}},"حذف"):""),el("div",{class:"tx"},typeof m._p==="string"?m._p:"🔒 رسالة مشفرة لا أقدر أفكها بهذا المفتاح"))));
+CH.list.replaceChildren(...CH.msgs.map(m=>el("div",{class:"msg"+(m.by===ME.name?" me":"")},el("div",{class:"m"},m.by+(m.role==="admin"?" (مطوّر)":"")+"  ·  "+hhmm(m.t),ME.role==="admin"?el("button",{class:"s",onclick:()=>{if(CH.ws&&CH.ws.readyState===1)CH.ws.send(JSON.stringify({type:"del",id:m.id}))}},"حذف"):""),el("div",{class:"tx"},typeof m._p==="string"?m._p:"رسالة مشفرة لا أقدر أفكها بهذا المفتاح"))));
 if(atEnd||!CH.stuck)CH.list.scrollTop=CH.list.scrollHeight;CH.stuck=true}
 function chatConnect(){if(CH.ws&&CH.ws.readyState<2)return;const ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/admin/chat");CH.ws=ws;
 ws.onmessage=async e=>{let d;try{d=JSON.parse(e.data)}catch(x){return}
@@ -492,13 +492,13 @@ function lockView(){CH.list=null;const pw=el("input",{type:"password",placeholde
 const go=async()=>{if(pw.value.length<8){msg.textContent="كلمة السر لازم تكون 8 أحرف أو أكثر";return}msg.textContent="جاري فتح القفل...";try{await unlock(pw.value)}catch(e){msg.textContent="تعذر فتح القفل";return}FN.chat()};
 const gen=()=>{const a=crypto.getRandomValues(new Uint8Array(20));const al="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let s="";for(const x of a)s+=al[x%al.length];pw.type="text";pw.value=s.match(/.{4}/g).join("-")};
 pw.addEventListener("keydown",e=>{if(e.key==="Enter")go()});
-box.replaceChildren(el("div",{class:"card"},el("div",{class:"big"},"🔒 شات مشفّر"),
+box.replaceChildren(el("div",{class:"card"},el("div",{class:"big"},"شات مشفّر"),
 el("div",{class:"m"},"الرسائل تُشفَّر في جهازك قبل الإرسال، والسيرفر ما يشوف إلا نصًا مشفرًا لا يقرأه أحد."),
 el("div",{class:"m"},"كلمة السر ما تُرسل لأي مكان، وكل الإدارة لازم تستخدم نفس الكلمة. إذا ضاعت ما نقدر نرجّع الرسائل."),
 el("div",{class:"m"},"شاركها مع الإدارة بوسيلة آمنة (مو في نفس الشات)."),
 el("div",{class:"row"},pw),el("div",{class:"row"},el("button",{onclick:go},"فتح"),ME.role==="admin"?el("button",{class:"s",onclick:gen},"توليد كلمة سر قوية"):""),msg))}
 FN.chat=function(){CH.unread=0;draw();if(!CH.key){lockView();return}CH.who=el("div",{class:"m"},"");CH.list=el("div",{class:"chat"});CH.stuck=false;
-const top=el("div",{class:"row"},el("span",{class:"tag"},"🔒 مشفّر من طرف لطرف  ·  بصمة المفتاح: "+CH.fp),el("button",{class:"s",onclick:()=>{lockChat();FN.chat()}},"قفل / تغيير المفتاح"));
+const top=el("div",{class:"row"},el("span",{class:"tag"},"مشفّر من طرف لطرف  ·  بصمة المفتاح: "+CH.fp),el("button",{class:"s",onclick:()=>{lockChat();FN.chat()}},"قفل / تغيير المفتاح"));
 const inp=el("input",{placeholder:"اكتب رسالة مشفّرة...",maxlength:"500"});CH.input=inp;
 const send=async()=>{const t=inp.value.trim();if(!t)return;if(!CH.ws||CH.ws.readyState!==1){alert("غير متصل، جاري إعادة الاتصال");chatConnect();return}const e=await encMsg(t);CH.ws.send(JSON.stringify({type:"msg",iv:e.iv,c:e.c}));inp.value=""};
 inp.addEventListener("keydown",e=>{if(e.key==="Enter")send()});
