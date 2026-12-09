@@ -1,5 +1,6 @@
 import { BASE_CSS } from "./style.js";
 import { reportAdmin } from "./reports.js";
+import { siteAdmin } from "./site.js";
 // Developer-only admin panel for the BlockComet skin service. Lives at /admin on the same worker.
 // Protection: secret password (ADMIN_PASSWORD, username "developer"), slowed-down wrong tries per IP (no lock-out), signed HttpOnly session cookie,
 // SameSite=Strict + custom header on every API call, strict CSP, optional IP allow-list (ADMIN_ALLOWED_IPS).
@@ -36,7 +37,7 @@ export async function logEvent(env, ev) {
   } catch (e) { /* logging must never break a request */ }
 }
 
-const PERMS = ["stats", "logs", "skins", "ips", "devices", "times", "ban", "banip", "unban", "delete"];
+const PERMS = ["stats", "logs", "skins", "ips", "devices", "times", "ban", "banip", "unban", "delete", "site", "dllink"];
 const ALL = Object.fromEntries(PERMS.map((k) => [k, true]));
 const STAFF_NAME = /^[a-z0-9_-]{2,20}$/;
 const bytes = (h) => Uint8Array.from(h.match(/../g).map((x) => parseInt(x, 16)));
@@ -124,6 +125,7 @@ async function api(req, env, ctx, url, ip, sess) {
 
   if (p.startsWith("staff") && !admin) return no();
   if (p === "ping") return jsonReply({ ok: true });
+  if (p === "site" || p === "site-save") { const sr = await siteAdmin(p, env, ip, sess, can, body, actor, no); if (sr) return sr; }
   if (p.startsWith("report")) { const rr = await reportAdmin(p, env, url, ip, sess, can, body, actor, no); if (rr) return rr; }
 
   if (p === "logs") {
@@ -370,15 +372,15 @@ A.append(el("div",{class:"card"},el("div",{class:"row"},us),el("div",{class:"row
 function panelJs() {
   return `
 const can=k=>ME.role==="admin"||!!ME.perms[k];
-const PL={stats:"الإحصاءات",logs:"السجل",skins:"صور السكنات",ips:"رؤية الـ IP",devices:"الجهاز والموقع",times:"الأوقات (أول ظهور وآخر نشاط)",ban:"حظر الأسماء",banip:"حظر الـ IP",unban:"فك الحظر",delete:"حذف السكنات"};
+const PL={stats:"الإحصاءات",logs:"السجل",skins:"صور السكنات",ips:"رؤية الـ IP",devices:"الجهاز والموقع",times:"الأوقات (أول ظهور وآخر نشاط)",ban:"حظر الأسماء",banip:"حظر الـ IP",unban:"فك الحظر",delete:"حذف السكنات",site:"تعديل صفحة التحميل (النصوص)",dllink:"تغيير رابط التحميل والإصدار"};
 const RC={crash:"اللانشر ما يفتح",game:"اللعبة تعلق أو تكرش",perf:"لاق / أداء ضعيف",login:"الحساب وتسجيل الدخول",skins:"السكنات",mods:"المودات / Meteor",ui:"الواجهة والترجمة",suggest:"اقتراح",other:"أخرى"};
 const RS={new:"جديد",review:"قيد المراجعة",done:"تم الحل",rejected:"مرفوض"};
 let RNEW=0;
-const TY={report_status:"حالة بلاغ",report_delete:"حذف بلاغ",ban_name:"حظر لاعب",ban_ip:"حظر IP",unban_name:"فك حظر لاعب",unban_ip:"فك حظر IP",skin_put:"رفع/تحديث سكن",skin_delete:"حذف سكن",admin_delete_skin:"حذف سكن",blocked:"محاولة محظورة",admin_login:"دخول",admin_login_failed:"دخول فاشل",staff_create:"إنشاء ستاف",staff_update:"تعديل ستاف",staff_reset:"كلمة سر جديدة لستاف",staff_delete:"حذف ستاف"};
+const TY={site_save:"تعديل صفحة التحميل",report_status:"حالة بلاغ",report_delete:"حذف بلاغ",ban_name:"حظر لاعب",ban_ip:"حظر IP",unban_name:"فك حظر لاعب",unban_ip:"فك حظر IP",skin_put:"رفع/تحديث سكن",skin_delete:"حذف سكن",admin_delete_skin:"حذف سكن",blocked:"محاولة محظورة",admin_login:"دخول",admin_login_failed:"دخول فاشل",staff_create:"إنشاء ستاف",staff_update:"تعديل ستاف",staff_reset:"كلمة سر جديدة لستاف",staff_delete:"حذف ستاف"};
 const ago=t=>{if(!t)return "—";const s=Math.floor((Date.now()-t)/1000);if(s<60)return "قبل لحظات";if(s<3600)return "قبل "+Math.floor(s/60)+" دقيقة";if(s<86400)return "قبل "+Math.floor(s/3600)+" ساعة";return "قبل "+Math.floor(s/86400)+" يوم"};
 const devOf=o=>[o.dv,o.os].filter(Boolean).join(" · ")||"غير معروف";
 const locOf=o=>[o.cy,o.c].filter(Boolean).join(", ")||"—";
-const TABS=[["stats","الإحصاءات",can("stats")],["logs","السجل",can("logs")],["players","اللاعبون",true],["clients","الأجهزة",can("ips")],["bans","المحظورون",true],["reports","البلاغات",true],["chat","الشات",true],["staff","الستاف",ME.role==="admin"]].filter(t=>t[2]);
+const TABS=[["stats","الإحصاءات",can("stats")],["logs","السجل",can("logs")],["players","اللاعبون",true],["clients","الأجهزة",can("ips")],["bans","المحظورون",true],["reports","البلاغات",true],["download","التحميل",can("site")||can("dllink")],["chat","الشات",true],["staff","الستاف",ME.role==="admin"]].filter(t=>t[2]);
 const tabs=el("div",{class:"tabs"});const box=el("div");A.append(tabs,box);let cur=TABS[0][0];
 const out=async()=>{await fetch("/admin/logout",{method:"POST",headers:{"x-admin":"1"},credentials:"same-origin"});location.reload()};
 const draw=()=>{tabs.replaceChildren(...TABS.map(([k,n])=>el("button",{class:cur===k?"on":"",onclick:()=>{cur=k;if(k==="chat")CH.unread=0;draw();show()}},n+(k==="chat"&&CH.unread?" ("+CH.unread+")":"")+(k==="reports"&&RNEW?" ("+RNEW+")":""))),el("button",{class:"s",onclick:out},"خروج"))};
@@ -442,6 +444,16 @@ const paint=()=>{const rows=all.filter(r=>(st.value==="all"||r.s===st.value)&&(c
 list.replaceChildren(...(rows.length?rows.map(r=>el("div",{class:"it"},el("div",{},el("span",{class:"tag"+(r.s==="new"?"":" off")},RS[r.s]||r.s)," ",el("span",{class:"tag"},RC[r.c]||r.c),r.i?el("span",{class:"tag"},"📎 صورة"):"",el("div",{class:"m"},ago(r.t)),el("div",{class:"tx"},r.x)),el("button",{class:"s",onclick:()=>reportDetail(r.id)},"فتح"))):[el("div",{class:"m"},"ما في بلاغات")]))};
 st.onchange=paint;ct.onchange=paint;paint();box.replaceChildren(el("div",{class:"row"},st,ct,el("button",{class:"s",onclick:()=>FN.reports()},"تحديث")),list)};
 call("reports").then(d=>{RNEW=(d.reports||[]).filter(r=>r.s==="new").length;draw()}).catch(()=>{});
+const DF=[["url","رابط التحميل (MediaFire أو غيره)","link","input"],["version","رقم الإصدار (مثل 1.2.0)","link","input"],["date","تاريخ الإصدار","link","input"],["size","حجم الملف (مثل 85 MB)","link","input"],["btn","نص زر التحميل","link","input"],["name","اسم اللانشر","content","input"],["tagline","وصف قصير تحت الاسم","content","input"],["platform","المنصة / المتطلبات","content","input"],["notice","إعلان أعلى الصفحة (اتركه فارغًا لإخفائه)","content","input"],["about","عن اللانشر: فقرات يفصل بينها سطر فارغ","content","area"],["features","المميزات: سطر لكل ميزة بصيغة «🎨 العنوان — الوصف»","content","area"],["notes","ما الجديد: «## اسم الإصدار» عنوان، و«- » نقطة (اتركه فارغًا لإخفاء القسم)","content","area"],["steps","خطوات التثبيت: سطر لكل خطوة","content","area"],["faq","الأسئلة الشائعة: السؤال في سطر ثم الجواب، وسطر فارغ بين كل سؤال","content","area"],["footer","النص أسفل الصفحة","content","input"]];
+FN.download=async function(){const d=await call("site");if(d.error){box.replaceChildren(el("div",{class:"card"},d.error));return}
+const inputs={};const parts=[];
+parts.push(el("div",{class:"card"},kv("رابط الصفحة للناس",location.origin+"/download"),d.t?kv("آخر تعديل",(d.by||"—")+" · "+ago(d.t)):"",el("div",{class:"row"},el("button",{class:"s",onclick:()=>window.open("/download","_blank")},"معاينة الصفحة"))));
+const mk=(grp,title)=>{const c=el("div",{class:"card"},el("div",{},title));for(const [k,lab,g,t] of DF){if(g!==grp)continue;const i=t==="area"?el("textarea",{}):el("input",{});i.value=d.cfg[k]||"";inputs[k]=i;c.append(el("div",{class:"m"},lab),i)}return c};
+if(d.canLink)parts.push(mk("link","🔗 رابط التحميل والإصدار"));
+if(d.canSite)parts.push(mk("content","📝 محتوى الصفحة"));
+let hostsIn=null;if(d.admin){hostsIn=el("textarea",{});hostsIn.value=d.hosts||"";parts.push(el("div",{class:"card"},el("div",{},"🛡️ المواقع المسموحة لروابط الستاف"),el("div",{class:"m"},"موقع في كل سطر. الستاف يقدرون يحطون روابط من هذه المواقع فقط، وأنت تقدر تحط أي رابط https."),hostsIn))}
+parts.push(el("div",{class:"row"},el("button",{onclick:async()=>{const fields={};for(const [k,,g] of DF){if((g==="link"&&d.canLink)||(g==="content"&&d.canSite))fields[k]=inputs[k].value}const x=await call("site-save",{fields,hosts:hostsIn?hostsIn.value:undefined});if(x.error)alert(x.error);else{alert(x.changed&&x.changed.length?"تم الحفظ":"ما في تغيير");FN.download()}}},"حفظ")));
+box.replaceChildren(...parts)};
 const permBoxes=cur=>{const w=el("div",{class:"perms"});const cbs={};for(const k of Object.keys(PL)){const c=el("input",{type:"checkbox"});c.checked=!!cur[k];cbs[k]=c;w.append(el("label",{class:"it"},el("span",{},PL[k]),c))}return{w,get:()=>{const o={};for(const k in cbs)o[k]=cbs[k].checked;return o}}};
 const pwCard=(name,pw)=>el("div",{class:"card"},el("div",{},"كلمة سر "+name+" (انسخها الآن، ما تظهر مرة ثانية):"),el("div",{class:"v big"},pw));
 function editStaff(s){const pb=permBoxes(s.perms);const lim=el("input",{type:"number",min:"0",max:"1000",value:String(s.limit)});const off=el("input",{type:"checkbox"});off.checked=s.off;
