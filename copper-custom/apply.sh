@@ -623,4 +623,7 @@ python3 "$HERE/rustmc.py" "$RES" "$JAVA" "$HERE" "$P"
 # 23. Forge: no file dialog bridge on module-based launchers (duplicate org.lwjgl.util.tinyfd)
 python3 "$HERE/forgefix.py" "$JAVA"
 
+# 24. Version 1.3 and the first-start intro
+python3 "$HERE/release13.py" "$JAVA" "$HERE" "$P"
+
 echo "apply.sh: done"
