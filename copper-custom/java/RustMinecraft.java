@@ -8,7 +8,6 @@ import android.widget.Toast;
 import androidx.appcompat.app.AlertDialog;
 
 import java.io.File;
-import java.util.Arrays;
 import java.util.Locale;
 
 /**
@@ -23,11 +22,11 @@ public final class RustMinecraft {
     private static String t(String en, String arabic) { return ar() ? arabic : en; }
 
     public static void open(Activity act) {
-        boolean arm64 = Arrays.asList(Build.SUPPORTED_ABIS).contains("arm64-v8a");
+        // the library is only there for the ARM ABIs (arm64-v8a and armeabi-v7a)
         File lib = new File(act.getApplicationInfo().nativeLibraryDir, "libhorizon_android.so");
-        if (!arm64 || Build.VERSION.SDK_INT < 28 || !lib.exists()) {
-            Toast.makeText(act, t("This device is not supported (needs Android 9+ and a 64-bit ARM processor)",
-                    "هذا الجهاز غير مدعوم (يحتاج أندرويد 9 أو أحدث ومعالج ARM بـ 64 بت)"), Toast.LENGTH_LONG).show();
+        if (Build.VERSION.SDK_INT < 28 || !lib.exists()) {
+            Toast.makeText(act, t("This device is not supported (needs Android 9+ and an ARM processor)",
+                    "هذا الجهاز غير مدعوم (يحتاج أندرويد 9 أو أحدث ومعالج ARM)"), Toast.LENGTH_LONG).show();
             return;
         }
         String msg = t(

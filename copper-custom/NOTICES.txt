@@ -43,7 +43,7 @@ Mods included in this build (read from the files)
 Full license texts: the LGPL-3.0 and GPL-3.0 are in the LICENSE and COPYING files of the source repository.
 
 Horizon (Minecraft Java rewritten in Rust), Android build
-  libhorizon_android.so and engine-data.zip are taken unmodified from release v1.0.1 of github.com/GoyDevv/Horizon-Android
+  libhorizon_android.so (arm64-v8a and armeabi-v7a) and engine-data.zip are taken unmodified from release v1.0.1 of github.com/GoyDevv/Horizon-Android
   (Android port, MIT licence) of Horizon, github.com/horizon-rust/horizon (GNU LGPL v3 or later; code merged earlier under MIT).
   The library is loaded as a separate shared library and can be replaced by a rebuilt one. Source: the two repositories
   above. Licence texts: assets/horizon/LICENSE.txt and assets/horizon/THIRD_PARTY_NOTICES.md inside the app.

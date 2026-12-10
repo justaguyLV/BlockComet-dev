@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Minecraft in Rust, inside the app: adds Horizon's Android build (Minecraft Java rewritten in Rust, port by GoyDevv, MIT;
 Horizon itself is LGPL-3.0) to this app at build time. Everything is pinned by SHA-256:
-  * the native library libhorizon_android.so and engine-data.zip, taken unmodified from release v1.0.1 (arm64 APK),
+  * the native library libhorizon_android.so and engine-data.zip, taken unmodified from release v1.0.1 (arm64 and armv7 APKs),
   * the three Java files (HorizonActivity, HorizonDocumentsProvider, NativeMods) at the exact commit that APK was built from.
 Then a menu button starts the game's activity (java/RustMinecraft.java).
 usage: rustmc.py <res dir> <java dir> <here> <copper dir>"""
@@ -11,8 +11,12 @@ res, java, here, root = sys.argv[1:5]
 main = os.path.join(root, "app_mojo/src/main")
 manifest = os.path.join(main, "AndroidManifest.xml")
 
-APK_URL = "https://github.com/GoyDevv/Horizon-Android/releases/download/v1.0.1/Horizon-Android-v1.0.1-arm64-v8a.apk"
-APK_SHA = "712f83a8f74651e66a813e8680289e2918b932de998d28e312ece961910fb3ed"
+REL = "https://github.com/GoyDevv/Horizon-Android/releases/download/v1.0.1/Horizon-Android-v1.0.1-"
+# ABI -> SHA-256 of that release APK (64-bit first: engine-data.zip and the licences are taken from it)
+APKS = {
+    "arm64-v8a": "712f83a8f74651e66a813e8680289e2918b932de998d28e312ece961910fb3ed",
+    "armeabi-v7a": "e80173fb5af9b14a69994e8abe6a57e33e9a414d36d8c56c8bb24ae441b69a68",
+}
 SRC_COMMIT = "f1a105d2745a866fe287a8159738c0a20421f772"
 SRC_BASE = f"https://raw.githubusercontent.com/GoyDevv/Horizon-Android/{SRC_COMMIT}/packaging/android"
 SRC = {
@@ -41,11 +45,14 @@ def sub(path, old, new):
     assert s.count(old) == 1, f"{path}: expected exactly one {old!r}, found {s.count(old)}"
     open(path, "w", encoding="utf-8").write(s.replace(old, new))
 
-# 1. native library + engine data + licences from the pinned release
-apk = zipfile.ZipFile(io.BytesIO(fetch(APK_URL, APK_SHA)))
-so_dir = os.path.join(main, "jniLibs/arm64-v8a")
-os.makedirs(so_dir, exist_ok=True)
-open(os.path.join(so_dir, "libhorizon_android.so"), "wb").write(apk.read("lib/arm64-v8a/libhorizon_android.so"))
+# 1. native libraries (32 and 64-bit) + engine data + licences from the pinned release
+apks = {}
+for abi, sha in APKS.items():
+    apks[abi] = zipfile.ZipFile(io.BytesIO(fetch(f"{REL}{abi}.apk", sha)))
+    so_dir = os.path.join(main, "jniLibs", abi)
+    os.makedirs(so_dir, exist_ok=True)
+    open(os.path.join(so_dir, "libhorizon_android.so"), "wb").write(apks[abi].read(f"lib/{abi}/libhorizon_android.so"))
+apk = apks["arm64-v8a"]   # engine data of both builds holds the same content (only the JSON ordering differs)
 assets = os.path.join(main, "assets")
 open(os.path.join(assets, "engine-data.zip"), "wb").write(apk.read("assets/engine-data.zip"))
 os.makedirs(os.path.join(assets, "horizon"), exist_ok=True)
