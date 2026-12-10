@@ -1,17 +1,29 @@
 //! Kill Aura, written for this engine after the behaviour of Meteor Client's module.
-//! Chat commands (never sent to the server): `.killaura`, `.killaura players`, `.killaura animals`.
-//! Off by default. It turns the view to the target for the attack only, then puts it back,
+//! Runs only while the mod file killaura.hmod is imported and switched on (Mods page).
+//! Chat commands (never sent to the server): `.killaura` pauses, `.killaura players`, `.killaura animals`.
+//! It turns the view to the target for the attack only, then puts it back,
 //! and uses the normal attack path, so reach, walls and the cooldown work as for a tap.
 use super::{Game, Screen};
 use horizon_client::text::Text;
-use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
 
-static ENABLED: AtomicBool = AtomicBool::new(false);
+static INSTALLED: AtomicBool = AtomicBool::new(false);
+static PAUSED: AtomicBool = AtomicBool::new(false);
+static TICKS: AtomicU32 = AtomicU32::new(0);
 static PLAYERS: AtomicBool = AtomicBool::new(false);
 static ANIMALS: AtomicBool = AtomicBool::new(false);
 
 fn flip(flag: &AtomicBool) -> &'static str {
     if flag.fetch_xor(true, Relaxed) { "OFF" } else { "ON" }
+}
+
+/// The imported mod file is there and not switched off. The game's folder is the working directory.
+fn installed() -> bool {
+    let home = std::path::Path::new(".");
+    home.join("horizon-mods/killaura.hmod").is_file()
+        && !horizon_client::mod_list::ModList::load(home)
+            .disabled
+            .contains("killaura")
 }
 
 impl Game<'_> {
@@ -22,7 +34,8 @@ impl Game<'_> {
             return false;
         }
         let reply = match words.next() {
-            None => format!("Kill Aura: {}", flip(&ENABLED)),
+            _ if !installed() => "Import killaura.hmod in Mods first".to_string(),
+            None => format!("Kill Aura: {}", if PAUSED.fetch_xor(true, Relaxed) { "ON" } else { "OFF" }),
             Some("players") => format!("Kill Aura players: {}", flip(&PLAYERS)),
             Some("animals") => format!("Kill Aura animals: {}", flip(&ANIMALS)),
             Some(_) => "Usage: .killaura [players|animals]".to_string(),
@@ -33,7 +46,12 @@ impl Game<'_> {
 
     /// Once per game tick: hit the nearest allowed target when the attack is charged.
     pub(super) fn tick_kill_aura(&mut self) {
-        if !ENABLED.load(Relaxed)
+        // look for the mod file once a second, not every tick
+        if TICKS.fetch_add(1, Relaxed) % 20 == 0 {
+            INSTALLED.store(installed(), Relaxed);
+        }
+        if !INSTALLED.load(Relaxed)
+            || PAUSED.load(Relaxed)
             || self.screen != Screen::Playing
             || self.title.is_some()
             || self.sleeping.is_some()
