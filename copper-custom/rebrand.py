@@ -51,4 +51,13 @@ for path in [*(src / "android").rglob("*.rs"), theme, root / "crates/horizon-thr
             count += 1
     path.write_text("\n".join(lines), encoding="utf-8")
 assert count > 20, f"only {count} names replaced"
+# OpenGL ES by default. The setting gets a new key, so an already saved Vulkan choice moves to OpenGL
+# once; whatever is picked in Settings afterwards is kept.
+catalog = src / "android/catalog.rs"
+sub(catalog, "    OpenGl,\n    #[default]\n    VulkanCompatibility,", "    #[default]\n    OpenGl,\n    VulkanCompatibility,")
+sub(catalog, "    pub renderer: RendererMode,\n    pub render_scale", '    #[serde(rename = "blockcomet_renderer")]\n    pub renderer: RendererMode,\n    pub render_scale')
+sub(catalog, 'value.get("renderer")', 'value.get("blockcomet_renderer")')
+sub(catalog, "config.renderer = RendererMode::VulkanCompatibility;", "config.renderer = RendererMode::OpenGl;")
+sub(src / "android/launcher.rs", "catalog.config.renderer = crate::catalog::RendererMode::VulkanCompatibility;",
+    "catalog.config.renderer = crate::catalog::RendererMode::OpenGl;")
 print(f"rebrand applied ({count} lines)")
