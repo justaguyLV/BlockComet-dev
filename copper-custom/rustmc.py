@@ -5,7 +5,7 @@ Horizon itself is LGPL-3.0) to this app at build time. Everything is pinned by S
   * the three Java files (HorizonActivity, HorizonDocumentsProvider, NativeMods) at the exact commit that APK was built from.
 Then a menu button starts the game's activity (java/RustMinecraft.java).
 usage: rustmc.py <res dir> <java dir> <here> <copper dir>"""
-import hashlib, io, os, shutil, sys, time, urllib.request, zipfile
+import hashlib, io, os, re, shutil, sys, time, urllib.request, zipfile
 
 res, java, here, root = sys.argv[1:5]
 main = os.path.join(root, "app_mojo/src/main")
@@ -84,15 +84,21 @@ sub(manifest, "    </application>",
 # 4. our class + the button (last in the main menu list)
 os.makedirs(os.path.join(java, "rustmc"), exist_ok=True)
 shutil.copy(os.path.join(here, "java/RustMinecraft.java"), os.path.join(java, "rustmc/RustMinecraft.java"))
-sub(os.path.join(res, "layout/fragment_launcher.xml"),
-    '\t\t</LinearLayout>\n\t</ScrollView>',
-    '\n\t\t\t<com.kdt.mcgui.LauncherMenuButton\n\t\t\t\tandroid:id="@+id/rust_mc_button"\n\t\t\t\tstyle="@style/LauncherMenuButton.Universal"\n'
-    '\t\t\t\tandroid:layout_width="match_parent"\n\t\t\t\tandroid:drawableStart="@drawable/ic_px_java_run"\n'
-    '\t\t\t\tandroid:text="@string/blockcomet_rust_mc" />\n\t\t</LinearLayout>\n\t</ScrollView>')
+# both orientations have their own main menu: the button goes into each one
+button = ('<com.kdt.mcgui.LauncherMenuButton\n\t\t\t\tandroid:id="@+id/rust_mc_button"\n\t\t\t\tstyle="@style/LauncherMenuButton.Universal"\n'
+          '\t\t\t\tandroid:layout_width="match_parent"\n\t\t\t\tandroid:drawableStart="@drawable/ic_px_java_run"\n'
+          '\t\t\t\tandroid:text="@string/blockcomet_rust_mc" />\n\t\t')
+for folder in ("layout", "layout-land"):
+    path = os.path.join(res, folder, "fragment_launcher.xml")
+    xml = open(path, encoding="utf-8").read()
+    found = list(re.finditer(r"</LinearLayout>\s*</ScrollView>", xml))
+    assert len(found) == 1, f"{path}: menu list not found"
+    at = found[0].start()
+    open(path, "w", encoding="utf-8").write(xml[:at] + button + xml[at:])
 sub(os.path.join(java, "fragments/MainMenuFragment.java"),
     "        mOpenDirectoryButton.setOnClickListener((v)-> openGameDirectory(v.getContext()));",
     "        mOpenDirectoryButton.setOnClickListener((v)-> openGameDirectory(v.getContext()));\n"
-    "        view.findViewById(R.id.rust_mc_button).setOnClickListener(v -> git.artdeell.mojo.rustmc.RustMinecraft.open(requireActivity()));")
+    "        View rustButton = view.findViewById(R.id.rust_mc_button);\n        if (rustButton != null) rustButton.setOnClickListener(v -> git.artdeell.mojo.rustmc.RustMinecraft.open(requireActivity()));")
 for folder, text in (("values", "Minecraft in Rust"), ("values-ar", "ماين كرافت بلغة Rust")):
     os.makedirs(os.path.join(res, folder), exist_ok=True)
     open(os.path.join(res, folder, "blockcomet_rust.xml"), "w", encoding="utf-8").write(
