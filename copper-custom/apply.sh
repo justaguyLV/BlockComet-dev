@@ -626,7 +626,4 @@ python3 "$HERE/forgefix.py" "$JAVA"
 # 24. Version 1.3 and the first-start intro
 python3 "$HERE/release13.py" "$JAVA" "$HERE" "$P"
 
-# 24. Version 1.3 and the first-start intro
-python3 "$HERE/intro.py" "$JAVA" "$HERE" "$P"
-
 echo "apply.sh: done"
