@@ -620,4 +620,7 @@ python3 "$HERE/record.py" "$RES" "$JAVA" "$HERE" "$P"
 # 22. "Minecraft in Rust": download + install the pinned community Android build of Horizon
 python3 "$HERE/rustmc.py" "$RES" "$JAVA" "$HERE" "$P"
 
+# 23. Forge: no file dialog bridge on module-based launchers (duplicate org.lwjgl.util.tinyfd)
+python3 "$HERE/forgefix.py" "$JAVA"
+
 echo "apply.sh: done"
