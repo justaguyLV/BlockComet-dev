@@ -5,9 +5,10 @@ import { logEvent } from "./admin.js";
 const KEY = "site:download";
 const GROUP = { // which permission may change a field: "link" = dllink, "content" = site
   url: "link", version: "link", date: "link", size: "link", btn: "link",
+  logo: "content", shots: "content", oldintro: "content", old: "link",
   name: "content", tagline: "content", platform: "content", notice: "content", about: "content", features: "content", notes: "content", steps: "content", faq: "content", footer: "content",
 };
-const MAXLEN = { url: 600, version: 30, date: 40, size: 30, btn: 40, name: 40, tagline: 200, platform: 80, notice: 300, about: 3000, features: 3000, notes: 6000, steps: 1500, faq: 4000, footer: 200 };
+const MAXLEN = { url: 600, version: 30, date: 40, size: 30, btn: 40, name: 40, tagline: 200, platform: 80, notice: 300, oldintro: 300, about: 3000, features: 3000, notes: 6000, steps: 1500, faq: 4000, footer: 200 };
 const DEFAULT_HOSTS = ["mediafire.com", "github.com", "drive.google.com", "mega.nz", "dropbox.com"];
 const DEFAULTS = {
   url: "", version: "", date: "", size: "", btn: "تحميل اللانشر",
@@ -18,6 +19,8 @@ const DEFAULTS = {
   about: "BlockComet لانشر لتشغيل Minecraft: Java Edition على الأندرويد، مبني على Copper Launcher ومرخّص LGPL-3.0.\n\nتقدر تلعب بحساب محلي بالاسم فقط، أو بحساب Microsoft. ماينكرافت نفسها غير مضمّنة في ملف اللانشر، واللانشر غير تابع لـ Mojang أو Microsoft.",
   features: "[bolt] إصدارات جاهزة — عند أول تشغيل يجهّز لك إصدارات Meteor لـ 1.20.1 و1.20.2 و1.20.4 و1.20.6 و1.21.1 وأحدث ما توفّر، مع Fabric وFabric API\n[user] حساب محلي — اكتب اسمك والعب بدون تسجيل دخول Microsoft، أو ادخل بحساب Microsoft إذا تحب\n[skin] محرر السكنات — اختر سكنًا من المكتبة بضغطة واحدة، وشاركه ليراه لاعبو BlockComet الآخرون\n[palette] Color Studio — عشرة ألوان بقيم hex/RGB وست قوالب جاهزة ومعاينة مباشرة (الألوان الدقيقة تحتاج Android 11 أو أحدث)\n[font] خطوط وخلفيات — 20 خطًا جاهزًا واستيراد أي خط TTF/OTF، وخلفية صورة أو GIF أو فيديو\n[share] شارك مظهرك — صدّر ألوانك وخطك ولغتك وخلفيتك في ملف واحد ويستورده صديقك\n[package] تصفّح المحتوى — ثبّت المودات والعوالم (منها عوالم CurseForge) من داخل اللانشر\n[video] تسجيل الفيديو — سجّل لعبك من داخل اللعبة وشاهد تسجيلاتك في «My videos»\n[globe] 46 لغة — وواجهة عربية كاملة من اليمين لليسار بخط Tajawal",
   notes: "",
+  logo: "", shots: [], old: [],
+  oldintro: "جوالك ضعيف أو الإصدار الأحدث ما اشتغل معك؟ جرّب إصدارًا أقدم وأخف من القائمة.",
   steps: "حمّل ملف APK من زر التحميل\nافتح الملف، وإذا طلب النظام فعّل «التثبيت من هذا المصدر»\nثبّت اللانشر وافتحه، ثم اختر «حساب محلي» واكتب اسمك، أو سجّل دخولك بحساب Microsoft\nاختر إصدارًا من الشريط السفلي واضغط Play",
   faq: "هل اللانشر مجاني؟\nنعم، برنامج حر مرخّص LGPL-3.0.\n\nهل لازم حساب Microsoft؟\nلا، تقدر تدخل بحساب محلي وتكتب اسمك وتلعب. حساب Microsoft يفيدك مع السيرفرات الأونلاين اللي تتحقق من الحساب.\n\nهل يشتغل على جوالي؟\nيحتاج Android 6.0 أو أحدث. جُرّب على محاكي Android 11 ولم يُختبر على أجهزة كثيرة، فإذا واجهتك مشكلة بلّغ عنها مع نوع جهازك.\n\nكيف أغيّر شكل اللانشر؟\nمن الإعدادات ثم مظهر اللانشر: Color Studio والخطوط والخلفية.\n\nما هو Meteor Client؟\nعميل مفتوح المصدر للاعبين، وبعض السيرفرات تمنعه. استخدامه على مسؤوليتك والتزم بقوانين كل سيرفر.\n\nكيف أبلّغ عن مشكلة؟\nاضغط «بلّغ عن مشكلة» أسفل الصفحة واختر القسم وأرفق صورة إذا تحب.",
   footer: "BlockComet غير تابع لـ Mojang أو Microsoft.",
@@ -37,6 +40,21 @@ const merged = (st) => { const o = {}; for (const k of Object.keys(DEFAULTS)) o[
 const hostsOf = (st) => (Array.isArray(st.hosts) && st.hosts.length ? st.hosts : DEFAULT_HOSTS);
 
 // ================= public page =================
+const IMG_ID = /^[0-9a-f]{16}$/;
+const MAX_SHOTS = 12, MAX_OLD = 15, MAX_IMGS = 40, MAX_IMG_BYTES = 1500000;
+const safeUrl = (v) => { try { const u = new URL(v); return u.protocol === "https:" ? u.toString() : ""; } catch (e) { return ""; } };
+
+function galleryHtml(shots) {
+  const ok = (Array.isArray(shots) ? shots : []).filter((x) => x && IMG_ID.test(x.id || ""));
+  if (!ok.length) return "";
+  return '<section class="sec"><h2>لقطات من اللانشر</h2><div class="gal">' + ok.map((x) => '<figure><a href="/media/' + x.id + '" target="_blank" rel="noopener"><img loading="lazy" decoding="async" alt="' + esc(x.cap || "لقطة من اللانشر") + '" src="/media/' + x.id + '"></a>' + (x.cap || x.ver ? "<figcaption>" + (x.ver ? '<span class="vb">' + esc(x.ver) + "</span>" : "") + esc(x.cap || "") + "</figcaption>" : "") + "</figure>").join("") + "</div></section>";
+}
+function oldHtml(old, intro) {
+  const rows = (Array.isArray(old) ? old : []).filter((o) => o && o.v);
+  if (!rows.length) return "";
+  return '<section class="sec" id="old"><h2>إصدارات قديمة</h2>' + (intro ? "<p>" + esc(intro) + "</p>" : "") + '<div class="ol">' + rows.map((o) => { const u = safeUrl(o.url); return '<div class="or"><div class="oi"><b>' + esc(o.v) + "</b>" + ([o.date, o.size].filter(Boolean).length ? '<div class="m2">' + [o.date, o.size].filter(Boolean).map(esc).join(" · ") + "</div>" : "") + (o.note ? '<span class="chip sm">' + esc(o.note) + "</span>" : "") + "</div>" + (u ? '<a class="btn dl" href="' + esc(u) + '" rel="noopener noreferrer nofollow">تحميل</a>' : "") + "</div>"; }).join("") + "</div></section>";
+}
+
 const lines = (s) => norm(s).split("\n").map((x) => x.trim()).filter(Boolean);
 const paras = (s) => norm(s).split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean);
 
@@ -128,6 +146,18 @@ summary::-webkit-details-marker{display:none}
 summary::after{content:"+";color:var(--cy);font-size:22px;line-height:1;transition:transform .2s}
 details[open] summary::after{transform:rotate(45deg)}
 details>div{padding:0 16px 8px}
+.logoimg{width:116px;height:116px;object-fit:contain;border-radius:28px;filter:drop-shadow(0 0 28px rgba(94,231,255,.5));animation:float 6s ease-in-out infinite}
+.gal{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 14px;scrollbar-width:thin}
+.gal figure{flex:none;margin:0;scroll-snap-align:center;max-width:82vw}
+.gal img{display:block;height:340px;width:auto;max-width:82vw;object-fit:cover;border-radius:18px;border:1px solid var(--line);box-shadow:0 18px 44px -20px rgba(0,0,0,.9),0 0 36px -14px rgba(139,92,246,.7);background:#120f30}
+.gal figcaption{margin-top:8px;font-size:13.5px;color:var(--mut);display:flex;gap:8px;align-items:center}
+.vb{padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;color:#0b0820;background:linear-gradient(135deg,var(--cy),var(--vio))}
+.ol{display:grid;gap:10px}
+.or{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-radius:16px;border:1px solid var(--line);background:var(--glass)}
+.oi b{font-size:17px}.m2{color:var(--mut);font-size:13.5px;margin-top:2px}
+.chip.sm{display:inline-block;margin-top:6px;padding:3px 10px;font-size:12.5px}
+a.btn.dl{flex:none;padding:10px 20px;border-radius:999px;font-weight:800;color:#0b0820;background:linear-gradient(135deg,var(--cy),var(--vio));border:0}
+.oldlink{display:inline-block;margin-top:10px;color:var(--cy);font-size:14px;text-decoration:underline;text-underline-offset:4px}
 .foot{margin-top:40px;text-align:center;color:var(--mut);font-size:13.5px}
 .foot .row{justify-content:center;margin-bottom:14px}
 .foot a.btn{display:inline-block;padding:10px 18px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.07);color:var(--ink);font-weight:700}
@@ -138,6 +168,21 @@ details>div{padding:0 16px 8px}
 @media(min-width:900px){.stick{display:none}body{padding-bottom:32px}}
 `;
 
+// public image files uploaded from the panel (launcher picture, screenshots): served by random id, only PNG/JPEG/WebP
+export async function mediaGet(env, id) {
+  if (!IMG_ID.test(id)) return new Response("not found", { status: 404 });
+  const { value, metadata } = await env.SKINS.getWithMetadata("simg:" + id, { type: "arrayBuffer" });
+  if (!value) return new Response("not found", { status: 404 });
+  return new Response(value, { headers: { "content-type": (metadata && metadata.ct) || "image/jpeg", "cache-control": "public, max-age=31536000, immutable", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; sandbox", "cross-origin-resource-policy": "same-origin" } });
+}
+function sniff(b) {
+  const u = new Uint8Array(b.slice(0, 12));
+  if (u[0] === 0x89 && u[1] === 0x50 && u[2] === 0x4e && u[3] === 0x47) return "image/png";
+  if (u[0] === 0xff && u[1] === 0xd8 && u[2] === 0xff) return "image/jpeg";
+  if (u[0] === 0x52 && u[1] === 0x49 && u[2] === 0x46 && u[3] === 0x46 && u[8] === 0x57 && u[9] === 0x45 && u[10] === 0x42 && u[11] === 0x50) return "image/webp";
+  return "";
+}
+
 export async function downloadPage(env) {
   const c = merged(await load(env));
   const nonce = crypto.randomUUID().replace(/-/g, "");
@@ -146,16 +191,21 @@ export async function downloadPage(env) {
   try { const u = new URL(c.url); if (u.protocol === "https:") url = u.toString(); } catch (e) { /* no link yet */ }
   const btn = esc(c.btn || "تحميل");
   const chips = [c.version && "الإصدار <b>" + esc(c.version) + "</b>", c.date && esc(c.date), c.size && "الحجم " + esc(c.size), c.platform && esc(c.platform)].filter(Boolean).map((x) => '<span class="chip">' + x + "</span>").join("");
+  const logoId = IMG_ID.test(c.logo || "") ? c.logo : "";
+  const logoHtml = logoId ? '<img class="logoimg" alt="" src="/media/' + logoId + '">' : LOGO;
+  const hasOld = (Array.isArray(c.old) ? c.old : []).some((o) => o && o.v);
   const cta = url ? '<a class="cta" href="' + esc(url) + '" rel="noopener noreferrer nofollow">' + ARROW + "<span>" + btn + "</span></a>" : '<span class="cta off">رابط التحميل غير متوفر حاليًا</span>';
   const sections = [
     paras(c.about).length ? '<section class="sec"><h2>عن اللانشر</h2>' + paras(c.about).map((p) => "<p>" + esc(p) + "</p>").join("") + "</section>" : "",
     lines(c.features).length ? '<section class="sec"><h2>المميزات</h2><div class="fg">' + featuresHtml(c.features) + "</div></section>" : "",
+    galleryHtml(c.shots),
     lines(c.notes).length ? '<section class="sec"><h2>ما الجديد' + (c.version ? " في " + esc(c.version) : "") + '</h2><div class="tl">' + notesHtml(c.notes) + "</div></section>" : "",
     lines(c.steps).length ? '<section class="sec"><h2>طريقة التثبيت</h2><ol class="st">' + lines(c.steps).map((x) => "<li>" + esc(x) + "</li>").join("") + "</ol></section>" : "",
+    oldHtml(c.old, c.oldintro),
     paras(c.faq).length ? '<section class="sec"><h2>أسئلة شائعة</h2>' + faqHtml(c.faq) + "</section>" : "",
   ].join("");
   const title = esc(c.name) + (c.version ? " " + esc(c.version) : "") + " — تحميل";
-  const html = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#07060f"><title>' + title + '</title><meta name="description" content="' + esc(c.tagline) + '"><meta property="og:title" content="' + title + '"><meta property="og:description" content="' + esc(c.tagline) + '"><meta property="og:type" content="website"><style nonce="' + nonce + '">' + BASE_CSS + PAGE_CSS + '</style></head><body class="in"><main class="wrap"><header class="hero">' + LOGO + '<h1 class="hname">' + esc(c.name) + '</h1><p class="tagl">' + esc(c.tagline) + '</p><div class="chips">' + chips + "</div>" + (c.notice ? '<div class="notice">' + esc(c.notice) + "</div>" : "") + cta + '<p class="sub">ملف APK' + (c.size ? " · " + esc(c.size) : "") + (c.platform ? " · " + esc(c.platform) : "") + "</p></header>" + sections + '<footer class="foot"><div class="row"><a class="btn" href="/report">بلّغ عن مشكلة</a></div><p>' + esc(c.footer) + "</p></footer></main>" + (url ? '<div class="stick"><span>' + (c.version ? "الإصدار " + esc(c.version) : "BlockComet") + '</span><a class="cta" href="' + esc(url) + '" rel="noopener noreferrer nofollow">' + btn + "</a></div>" : "") + "</body></html>";
+  const html = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#07060f"><title>' + title + '</title><meta name="description" content="' + esc(c.tagline) + '"><meta property="og:title" content="' + title + '"><meta property="og:description" content="' + esc(c.tagline) + '"><meta property="og:type" content="website"><style nonce="' + nonce + '">' + BASE_CSS + PAGE_CSS + '</style></head><body class="in"><main class="wrap"><header class="hero">' + logoHtml + '<h1 class="hname">' + esc(c.name) + '</h1><p class="tagl">' + esc(c.tagline) + '</p><div class="chips">' + chips + "</div>" + (c.notice ? '<div class="notice">' + esc(c.notice) + "</div>" : "") + cta + '<p class="sub">ملف APK' + (c.size ? " · " + esc(c.size) : "") + (c.platform ? " · " + esc(c.platform) : "") + "</p>" + (hasOld ? '<a class="oldlink" href="#old">جوالك ضعيف؟ حمّل إصدارًا أقدم</a>' : "") + "</header>" + sections + '<footer class="foot"><div class="row"><a class="btn" href="/report">بلّغ عن مشكلة</a></div><p>' + esc(c.footer) + "</p></footer></main>" + (url ? '<div class="stick"><span>' + (c.version ? "الإصدار " + esc(c.version) : "BlockComet") + '</span><a class="cta" href="' + esc(url) + '" rel="noopener noreferrer nofollow">' + btn + "</a></div>" : "") + "</body></html>";
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "content-security-policy": csp, ...SEC } });
 }
 
@@ -173,17 +223,60 @@ function checkUrl(v, hosts, admin) {
   return u.toString();
 }
 
-export async function siteAdmin(p, env, ip, sess, can, body, actor, no) {
-  if (p !== "site" && p !== "site-save") return null;
+export async function siteAdmin(p, env, ip, sess, can, body, actor, no, req) {
+  if (p !== "site" && p !== "site-save" && p !== "site-img-upload") return null;
   const admin = sess.role === "admin";
   if (!(admin || can("site") || can("dllink"))) return no();
+  if (p === "site-img-upload") {
+    if (!(admin || can("site"))) return no();
+    let f;
+    try { f = await req.formData(); } catch (e) { return json({ error: "طلب غير صالح" }, 400); }
+    const file = f.get("img");
+    if (!file || typeof file !== "object" || !file.size) return json({ error: "ما في صورة" }, 400);
+    if (file.size > MAX_IMG_BYTES) return json({ error: "الصورة كبيرة (الحد 1.5 ميغابايت)" }, 413);
+    const buf = await file.arrayBuffer(), ct = sniff(buf);
+    if (!ct) return json({ error: "الصورة لازم تكون PNG أو JPG أو WebP" }, 400);
+    const all = await env.SKINS.list({ prefix: "simg:", limit: 200 });
+    if (all.keys.length >= MAX_IMGS) return json({ error: "وصلت الحد الأقصى للصور (" + MAX_IMGS + ")، احذف لقطات قديمة واحفظ أولًا" }, 400);
+    const id = [...crypto.getRandomValues(new Uint8Array(8))].map((x) => x.toString(16).padStart(2, "0")).join("");
+    await env.SKINS.put("simg:" + id, buf, { metadata: { ct, t: Date.now() } });
+    return json({ ok: true, id });
+  }
   const st = await load(env);
   if (p === "site") return json({ cfg: merged(st), hosts: admin ? hostsOf(st).join("\n") : null, by: st.by || "", t: st.t || 0, canSite: admin || can("site"), canLink: admin || can("dllink"), admin });
   const cur = merged(st), next = { ...st }, changed = [];
   const f = body.fields && typeof body.fields === "object" ? body.fields : {};
   try {
+    const imgExists = async (id) => (await env.SKINS.list({ prefix: "simg:" + id, limit: 1 })).keys.length > 0;
     for (const k of Object.keys(f)) {
       if (!(k in GROUP)) continue;
+      if (k === "logo" || k === "shots" || k === "old") {
+        let v;
+        if (k === "logo") {
+          v = String(f.logo || "");
+          if (v && (!IMG_ID.test(v) || !(await imgExists(v)))) throw "صورة اللانشر غير صالحة";
+        } else if (k === "shots") {
+          if (!Array.isArray(f.shots) || f.shots.length > MAX_SHOTS) throw "اللقطات: الحد الأقصى " + MAX_SHOTS;
+          v = [];
+          for (const x of f.shots) {
+            const id = String((x && x.id) || "");
+            if (!IMG_ID.test(id) || !(await imgExists(id))) throw "إحدى اللقطات غير صالحة";
+            v.push({ id, cap: norm(x.cap).slice(0, 90), ver: norm(x.ver).slice(0, 20) });
+          }
+        } else {
+          if (!Array.isArray(f.old) || f.old.length > MAX_OLD) throw "الإصدارات القديمة: الحد الأقصى " + MAX_OLD;
+          v = f.old.map((x) => {
+            const ver = norm(x && x.v).slice(0, 30);
+            if (!ver) throw "كل إصدار قديم لازم له اسم أو رقم";
+            if (!norm(x.url)) throw "الإصدار " + ver + " بدون رابط";
+            return { v: ver, date: norm(x.date).slice(0, 40), size: norm(x.size).slice(0, 30), url: checkUrl(norm(x.url).slice(0, 600), hostsOf(st), admin), note: norm(x.note).slice(0, 80) };
+          });
+        }
+        if (JSON.stringify(v) === JSON.stringify(cur[k])) continue;
+        if (GROUP[k] === "link" ? !(admin || can("dllink")) : !(admin || can("site"))) return no();
+        next[k] = v; changed.push(k);
+        continue;
+      }
       let v = norm(f[k]);
       if (v.length > MAXLEN[k]) throw "الحقل طويل: " + k;
       if (k === "url") v = checkUrl(v, hostsOf(st), admin);
@@ -200,6 +293,11 @@ export async function siteAdmin(p, env, ip, sess, can, body, actor, no) {
   if (!changed.length) return json({ ok: true, changed: [] });
   next.by = actor; next.t = Date.now();
   await env.SKINS.put(KEY, JSON.stringify(next));
+  if (changed.includes("logo") || changed.includes("shots")) { // drop uploaded pictures that no page field uses any more (but keep fresh uploads that are not saved yet)
+    const used = new Set([next.logo, ...(next.shots || []).map((x) => x.id)].filter(Boolean));
+    const all = await env.SKINS.list({ prefix: "simg:", limit: 200 });
+    for (const k of all.keys) { const id = k.name.slice(5); if (!used.has(id) && ((k.metadata && k.metadata.t) || 0) < Date.now() - 3600000) await env.SKINS.delete(k.name); }
+  }
   let why = changed.join(", ");
   if (changed.includes("url")) { try { why += " → " + new URL(next.url).hostname; } catch (e) { why += " → (بدون رابط)"; } }
   await logEvent(env, { type: "site_save", ip, target: "download", reason: why, by: actor });

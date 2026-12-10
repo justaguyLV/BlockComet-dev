@@ -59,6 +59,10 @@ label.it{cursor:pointer}
 @supports not (backdrop-filter:blur(1px)){.card,.top,.tabs{background:rgba(22,18,48,.94)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .rimg{max-width:100%;border-radius:14px;border:1px solid var(--line);cursor:zoom-in;display:block}
+.lp{width:96px;height:96px;object-fit:contain;border-radius:20px;border:1px solid var(--line);background:#120f30}
+.th{flex:none;width:64px;height:112px;object-fit:cover;border-radius:10px;border:1px solid var(--line);background:#120f30}
+.shr{display:flex;gap:10px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}.shr:last-child{border:0}.shr .col{flex:1;display:grid;gap:6px;min-width:0}
+.mini{min-height:34px;padding:4px 12px;font-size:13px}
 textarea{width:100%;min-height:130px;resize:vertical;line-height:1.7}
 select{min-width:140px}
 `;
