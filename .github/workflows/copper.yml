@@ -181,8 +181,63 @@ jobs:
           printf "$R\n" | tee -a "$GITHUB_STEP_SUMMARY"
           [ "$BAD" = 0 ] || { echo "::error::the live skin service test failed"; exit 1; }
 
+  # Minecraft in Rust with the BlockComet name and colours, built from source. Slow the first time,
+  # then cached until copper-custom/rebrand.py changes. If it fails, build uses the pinned release.
+  horizon-ui:
+    if: ${{ !inputs.only_emulator && !inputs.only_skins }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a]
+    env:
+      HORIZON_TELEMETRY_URL: "off"
+      HORIZON_SHA: f1a105d2745a866fe287a8159738c0a20421f772
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: apk
+        with:
+          path: horizon-apks
+          key: horizon-ui-${{ matrix.abi }}-${{ hashFiles('copper-custom/rebrand.py') }}
+      - uses: actions/setup-java@v4
+        if: steps.apk.outputs.cache-hit != 'true'
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.apk.outputs.cache-hit != 'true'
+        with:
+          gradle-version: "8.14"
+      - name: Build from source
+        if: steps.apk.outputs.cache-hit != 'true'
+        env:
+          ABI: ${{ matrix.abi }}
+        run: |
+          set -eux
+          git init hz && cd hz
+          git fetch --depth 1 https://github.com/GoyDevv/Horizon-Android "$HORIZON_SHA"
+          git checkout -q FETCH_HEAD
+          python3 ../copper-custom/rebrand.py .
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$sdkmanager" --sdk_root="$ANDROID_HOME" 'platforms;android-35' 'build-tools;35.0.0' 'ndk;28.2.13676358'
+          rustup show
+          case "$ABI" in arm64-v8a) rustup target add aarch64-linux-android ;; *) rustup target add armv7-linux-androideabi ;; esac
+          python3 tools/android_prepare.py --java-home "$JAVA_HOME"
+          python3 tools/android_build.py --abi "$ABI" --public --profile release \
+            --sdk "$ANDROID_HOME" --java-home "${JAVA_HOME_17_X64:-$JAVA_HOME}" --gradle "$(command -v gradle)" \
+            --ndk-version 28.2.13676358 --build-tools-version 35.0.0
+          mkdir -p ../horizon-apks
+          cp ".local/android/apk/$ABI/horizon-android-public.apk" "../horizon-apks/$ABI.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: horizon-${{ matrix.abi }}
+          path: horizon-apks/
+          retention-days: 14
+
   build:
-    needs: skins-api
+    needs: [skins-api, horizon-ui]
     if: ${{ always() && !inputs.only_emulator && !inputs.only_skins }}
     runs-on: ubuntu-22.04
     timeout-minutes: 120
@@ -241,8 +296,16 @@ jobs:
       - name: Fonts (Google Fonts, SIL OFL 1.1 / Ubuntu Font Licence)
         run: bash copper-custom/run-logged.sh "Fonts" bash copper-custom/fetch-fonts.sh copper/app_mojo/src/main/res/font
 
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: horizon-*
+          path: horizon-apks
+          merge-multiple: true
+
       - name: Apply BlockComet changes
         env:
+          HORIZON_APKS: ${{ github.workspace }}/horizon-apks
           BLOCKCOMET_SOURCE_URL: https://github.com/${{ github.repository }}
           BLOCKCOMET_SKINS_API: ${{ needs.skins-api.outputs.url }}
           BLOCKCOMET_NOTICES_OUT: ${{ github.workspace }}/out/THIRD_PARTY_NOTICES.txt

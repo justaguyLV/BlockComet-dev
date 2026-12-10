@@ -47,8 +47,14 @@ def sub(path, old, new):
 
 # 1. native libraries (32 and 64-bit) + engine data + licences from the pinned release
 apks = {}
+local = os.environ.get("HORIZON_APKS", "")
 for abi, sha in APKS.items():
-    apks[abi] = zipfile.ZipFile(io.BytesIO(fetch(f"{REL}{abi}.apk", sha)))
+    if all(os.path.isfile(os.path.join(local, f"{a}.apk")) for a in APKS):  # BlockComet-branded build (CI job horizon-ui)
+        print(f"Minecraft in Rust ({abi}): BlockComet build")
+        apks[abi] = zipfile.ZipFile(os.path.join(local, f"{abi}.apk"))
+    else:
+        print(f"Minecraft in Rust ({abi}): pinned Horizon release")
+        apks[abi] = zipfile.ZipFile(io.BytesIO(fetch(f"{REL}{abi}.apk", sha)))
     so_dir = os.path.join(main, "jniLibs", abi)
     os.makedirs(so_dir, exist_ok=True)
     open(os.path.join(so_dir, "libhorizon_android.so"), "wb").write(apks[abi].read(f"lib/{abi}/libhorizon_android.so"))

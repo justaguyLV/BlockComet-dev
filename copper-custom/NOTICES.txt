@@ -48,3 +48,5 @@ Horizon (Minecraft Java rewritten in Rust), Android build
   The library is loaded as a separate shared library and can be replaced by a rebuilt one. Source: the two repositories
   above. Licence texts: assets/horizon/LICENSE.txt and assets/horizon/THIRD_PARTY_NOTICES.md inside the app.
   Not an official Minecraft product; not approved by or associated with Mojang or Microsoft.
+
+BlockComet builds this library from the same source commit with a changed name, colours and logo in the launcher UI (copper-custom/rebrand.py).
