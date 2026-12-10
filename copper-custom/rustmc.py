@@ -1,19 +1,82 @@
 #!/usr/bin/env python3
-"""Adds the "Minecraft in Rust" button: opens a dialog that downloads the pinned community Android build of Horizon and
-starts Android's installer (class: java/RustMinecraft.java).   usage: rustmc.py <res dir> <java dir> <here> <copper dir>"""
-import os, shutil, sys
+"""Minecraft in Rust, inside the app: adds Horizon's Android build (Minecraft Java rewritten in Rust, port by GoyDevv, MIT;
+Horizon itself is LGPL-3.0) to this app at build time. Everything is pinned by SHA-256:
+  * the native library libhorizon_android.so and engine-data.zip, taken unmodified from release v1.0.1 (arm64 APK),
+  * the three Java files (HorizonActivity, HorizonDocumentsProvider, NativeMods) at the exact commit that APK was built from.
+Then a menu button starts the game's activity (java/RustMinecraft.java).
+usage: rustmc.py <res dir> <java dir> <here> <copper dir>"""
+import hashlib, io, os, shutil, sys, time, urllib.request, zipfile
+
 res, java, here, root = sys.argv[1:5]
-manifest = os.path.join(root, "app_mojo/src/main/AndroidManifest.xml")
+main = os.path.join(root, "app_mojo/src/main")
+manifest = os.path.join(main, "AndroidManifest.xml")
+
+APK_URL = "https://github.com/GoyDevv/Horizon-Android/releases/download/v1.0.1/Horizon-Android-v1.0.1-arm64-v8a.apk"
+APK_SHA = "712f83a8f74651e66a813e8680289e2918b932de998d28e312ece961910fb3ed"
+SRC_COMMIT = "f1a105d2745a866fe287a8159738c0a20421f772"
+SRC_BASE = f"https://raw.githubusercontent.com/GoyDevv/Horizon-Android/{SRC_COMMIT}/packaging/android"
+SRC = {
+    "HorizonActivity.java": "8dba24ac0129915e844688c39f975231de0e379bd0b9b5d0f6c92d3869965d78",
+    "HorizonDocumentsProvider.java": "1d2c0522ca2901b04f7e310d6f8b9e905aa5f7eff364faff803758b30d9ff73f",
+    "NativeMods.java": "2f2b5ec5db4f44746b69fcf377246a6270a016847c625a62484d443547fbea39",
+}
+
+def fetch(url, sha):
+    last = None
+    for _ in range(4):
+        try:
+            data = urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "blockcomet-build"}), timeout=120).read()
+            if hashlib.sha256(data).hexdigest() != sha:
+                raise SystemExit(f"checksum mismatch for {url}")
+            return data
+        except SystemExit:
+            raise
+        except Exception as e:
+            last = e
+            time.sleep(3)
+    raise SystemExit(f"could not download {url}: {last}")
 
 def sub(path, old, new):
     s = open(path, encoding="utf-8").read()
     assert s.count(old) == 1, f"{path}: expected exactly one {old!r}, found {s.count(old)}"
     open(path, "w", encoding="utf-8").write(s.replace(old, new))
 
+# 1. native library + engine data + licences from the pinned release
+apk = zipfile.ZipFile(io.BytesIO(fetch(APK_URL, APK_SHA)))
+so_dir = os.path.join(main, "jniLibs/arm64-v8a")
+os.makedirs(so_dir, exist_ok=True)
+open(os.path.join(so_dir, "libhorizon_android.so"), "wb").write(apk.read("lib/arm64-v8a/libhorizon_android.so"))
+assets = os.path.join(main, "assets")
+open(os.path.join(assets, "engine-data.zip"), "wb").write(apk.read("assets/engine-data.zip"))
+os.makedirs(os.path.join(assets, "horizon"), exist_ok=True)
+for n in ("LICENSE.txt", "THIRD_PARTY_NOTICES.md"):
+    open(os.path.join(assets, "horizon", n), "wb").write(apk.read("assets/" + n))
+
+# 2. the game's Java glue (package dev.horizon.android: the native code looks these classes up by name)
+gdir = os.path.join(main, "java/dev/horizon/android")
+os.makedirs(gdir, exist_ok=True)
+for name, sha in SRC.items():
+    open(os.path.join(gdir, name), "wb").write(fetch(f"{SRC_BASE}/java/dev/horizon/android/{name}", sha))
+
+# 3. its theme, its activity (the provider class is compiled but not exposed)
+os.makedirs(os.path.join(res, "values"), exist_ok=True)
+open(os.path.join(res, "values/blockcomet_horizon_theme.xml"), "w", encoding="utf-8").write(
+    '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n'
+    '    <style name="HorizonGameTheme" parent="android:style/Theme.Material.NoActionBar">\n'
+    '        <item name="android:windowFullscreen">true</item>\n        <item name="android:windowActionModeOverlay">true</item>\n'
+    '        <item name="android:windowNoTitle">true</item>\n        <item name="android:colorAccent">#9a86ff</item>\n    </style>\n</resources>\n')
+sub(manifest, "    </application>",
+    '        <activity android:name="dev.horizon.android.HorizonActivity" android:exported="false"\n'
+    '            android:screenOrientation="sensorLandscape"\n'
+    '            android:configChanges="orientation|screenSize|keyboardHidden|keyboard|density|screenLayout"\n'
+    '            android:windowSoftInputMode="adjustResize" android:theme="@style/HorizonGameTheme">\n'
+    '            <meta-data android:name="android.app.lib_name" android:value="horizon_android" />\n'
+    '            <meta-data android:name="android.app.func_name" android:value="horizon_on_create" />\n'
+    '        </activity>\n    </application>')
+
+# 4. our class + the button (last in the main menu list)
 os.makedirs(os.path.join(java, "rustmc"), exist_ok=True)
 shutil.copy(os.path.join(here, "java/RustMinecraft.java"), os.path.join(java, "rustmc/RustMinecraft.java"))
-
-# the button, last in the main menu list
 sub(os.path.join(res, "layout/fragment_launcher.xml"),
     '\t\t</LinearLayout>\n\t</ScrollView>',
     '\n\t\t\t<com.kdt.mcgui.LauncherMenuButton\n\t\t\t\tandroid:id="@+id/rust_mc_button"\n\t\t\t\tstyle="@style/LauncherMenuButton.Universal"\n'
@@ -23,22 +86,8 @@ sub(os.path.join(java, "fragments/MainMenuFragment.java"),
     "        mOpenDirectoryButton.setOnClickListener((v)-> openGameDirectory(v.getContext()));",
     "        mOpenDirectoryButton.setOnClickListener((v)-> openGameDirectory(v.getContext()));\n"
     "        view.findViewById(R.id.rust_mc_button).setOnClickListener(v -> git.artdeell.mojo.rustmc.RustMinecraft.open(requireActivity()));")
-
-# button text
 for folder, text in (("values", "Minecraft in Rust"), ("values-ar", "ماين كرافت بلغة Rust")):
     os.makedirs(os.path.join(res, folder), exist_ok=True)
     open(os.path.join(res, folder, "blockcomet_rust.xml"), "w", encoding="utf-8").write(
         '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <string name="blockcomet_rust_mc">%s</string>\n</resources>\n' % text)
-
-# manifest: permission to start the installer, and visibility of the game's package (for "Play")
-sub(manifest, "    <queries>\n", '    <queries>\n        <package android:name="dev.horizon.android.dev"/>\n')
-s = open(manifest, encoding="utf-8").read()
-if "REQUEST_INSTALL_PACKAGES" not in s:
-    sub(manifest, "    <application", '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n    <application')
-
-# FileProvider may also share the downloaded APK
-paths = os.path.join(res, "xml/bc_file_paths.xml")
-p = open(paths, encoding="utf-8").read()
-if "rustmc" not in p:
-    open(paths, "w", encoding="utf-8").write(p.replace("</paths>", '    <external-files-path name="rustmc" path="RustMC/" />\n</paths>'))
-print("rust minecraft button added")
+print("Minecraft in Rust added (in-app)")
