@@ -36,21 +36,35 @@ s, n = re.subn(r"(pub fn horizon_logo\(&mut self, x: f32, y: f32, size: f32\) \{
 assert n == 1, "logo not found"
 theme.write_text(s, encoding="utf-8")
 
-# visible name: only inside string literals, so identifiers, paths and JNI names stay
+# community links
+sub(src / "android/platform.rs", "https://github.com/GoyDevv/Horizon-Android", "https://github.com/justaguyLV/BlockComet-dev")
+sub(src / "android/launcher_pages.rs", "https://discord.gg/CjyWBu2mC7", "https://discord.gg/4jvJNMSQW")
+
+# visible name: only inside string literals, so identifiers, links, paths and JNI names stay
 literal = re.compile(r'"(?:[^"\\\n]|\\.)*"')
+
+def rename(m):
+    text = m.group(0)
+    if "://" in text:
+        return text
+    text = re.sub(r"\bHorizon\b(?! Mixins)", "BlockComet", text)
+    return re.sub(r"\bHORIZON\b(?![_-])", "BLOCKCOMET", text)
+
 count = 0
-# launcher UI only: game, world generation and protocol code stay untouched
-for path in [*(src / "android").rglob("*.rs"), theme, root / "crates/horizon-threads/src/boot_paint.rs"]:
+skip = {"mod_api", "vanillagen", "bin"}  # mod interface, world generation and developer tools
+paths = [p for p in src.rglob("*.rs") if not skip & set(p.relative_to(src).parts)]
+for path in [*paths, root / "crates/horizon-threads/src/boot_paint.rs"]:
     lines = path.read_text(encoding="utf-8").split("\n")
     for i, line in enumerate(lines):
-        if "Horizon" not in line or "'\"'" in line:
+        if ("Horizon" not in line and "HORIZON" not in line) or "'\"'" in line:
             continue
-        new = literal.sub(lambda m: re.sub(r"\bHorizon\b(?! Mixins)", "BlockComet", m.group(0)), line)
+        new = literal.sub(rename, line)
         if new != line:
             lines[i] = new
             count += 1
     path.write_text("\n".join(lines), encoding="utf-8")
 assert count > 20, f"only {count} names replaced"
+
 # OpenGL ES by default. The setting gets a new key, so an already saved Vulkan choice moves to OpenGL
 # once; whatever is picked in Settings afterwards is kept.
 catalog = src / "android/catalog.rs"

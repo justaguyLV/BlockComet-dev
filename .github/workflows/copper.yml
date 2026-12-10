@@ -200,7 +200,7 @@ jobs:
         id: apk
         with:
           path: horizon-apks
-          key: horizon-ui-${{ matrix.abi }}-${{ hashFiles('copper-custom/rebrand.py', 'copper-custom/horizon-build.sh', 'copper-custom/horizon-prepare-fix.py', 'copper-custom/killaura.py', 'copper-custom/kill_aura.rs') }}
+          key: horizon-ui-${{ matrix.abi }}-${{ hashFiles('copper-custom/rebrand.py', 'copper-custom/horizon-build.sh', 'copper-custom/horizon-prepare-fix.py') }}
       - uses: actions/setup-java@v4
         if: steps.apk.outputs.cache-hit != 'true'
         with:
