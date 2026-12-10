@@ -43,10 +43,15 @@ public final class Intro {
         Dialog dialog = new Dialog(act, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
         dialog.setContentView(box);
         if (dialog.getWindow() != null) dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.rgb(7, 6, 15)));
-        box.setOnClickListener(v -> dialog.dismiss());
+        box.setOnClickListener(v -> close(act, dialog, box));
         dialog.setOnDismissListener(d -> {
             showing = false;
             prefs.edit().putString("seen", VERSION).apply();
+        });
+        // the activity can be rebuilt (rotation) while the intro is up: its window is then already gone
+        box.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) {}
+            @Override public void onViewDetachedFromWindow(View v) { showing = false; }
         });
         showing = true;
         dialog.show();
@@ -57,9 +62,16 @@ public final class Intro {
         logo.animate().scaleX(1f).scaleY(1f).rotation(0f).setDuration(900).setInterpolator(new OvershootInterpolator()).start();
         rise(name, 600, 40 * dp);
         rise(version, 1000, 40 * dp);
-        box.postDelayed(() -> box.animate().alpha(0f).setDuration(400).withEndAction(() -> {
-            if (dialog.isShowing() && !act.isFinishing()) dialog.dismiss();
-        }).start(), 2800);
+        box.postDelayed(() -> box.animate().alpha(0f).setDuration(400).withEndAction(() -> close(act, dialog, box)).start(), 2800);
+    }
+
+    private static void close(Activity act, Dialog dialog, View box) {
+        if (!dialog.isShowing() || act.isFinishing() || act.isDestroyed() || !box.isAttachedToWindow()) return;
+        try {
+            dialog.dismiss();
+        } catch (IllegalArgumentException ignored) {
+            // the window was removed in the meantime
+        }
     }
 
     private static TextView text(Activity act, String value, int size, int color) {
