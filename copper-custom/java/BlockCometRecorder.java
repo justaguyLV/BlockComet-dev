@@ -128,15 +128,17 @@ public final class BlockCometRecorder {
     // ---- start / stop ------------------------------------------------------------------------------------------
 
     private static void start(GameActivity act) {
-        if (prefs(act).getBoolean("game_only", true)) { startGameOnly(act); return; }
-        if (prefs(act).getBoolean("mic", false)
+        boolean gameOnly = prefs(act).getBoolean("game_only", true);
+        if (gameOnly && Build.VERSION.SDK_INT < 29) { startGameOnly(act, null); return; }
+        if ((gameOnly || prefs(act).getBoolean("mic", false))
                 && ContextCompat.checkSelfPermission(act, android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             final ActivityResultLauncher<?>[] holder = new ActivityResultLauncher<?>[1];
             ActivityResultLauncher<String> l = act.getActivityResultRegistry().register("bc_rec_perm_" + System.nanoTime(),
                     new ActivityResultContracts.RequestPermission(), granted -> {
                         if (holder[0] != null) holder[0].unregister();
                         if (!granted) prefs(act).edit().putBoolean("mic", false).apply();
-                        askCapture(act);
+                        if (gameOnly && !granted) startGameOnly(act, null);
+                        else askCapture(act);
                     });
             holder[0] = l;
             l.launch(android.Manifest.permission.RECORD_AUDIO);
@@ -151,7 +153,16 @@ public final class BlockCometRecorder {
                 new ActivityResultContracts.StartActivityForResult(), result -> {
                     if (holder[0] != null) holder[0].unregister();
                     if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
-                        begin(act, result.getData(), result.getResultCode());
+                        if (!prefs(act).getBoolean("game_only", true)) {
+                            begin(act, result.getData(), result.getResultCode());
+                            return;
+                        }
+                        Intent service = new Intent(act, RecordService.class);
+                        RecordService.onReady = () -> startGameOnly(act,
+                                mpm.getMediaProjection(result.getResultCode(), result.getData()));
+                        ContextCompat.startForegroundService(act, service);
+                    } else if (prefs(act).getBoolean("game_only", true)) {
+                        startGameOnly(act, null);
                     } else {
                         Toast.makeText(act, t("Recording was not allowed", "لم يتم السماح بالتسجيل"), Toast.LENGTH_SHORT).show();
                     }
@@ -270,7 +281,7 @@ public final class BlockCometRecorder {
         return null;
     }
 
-    private static void startGameOnly(GameActivity act) {
+    private static void startGameOnly(GameActivity act, android.media.projection.MediaProjection projection) {
         int id = act.getResources().getIdentifier("main_game_render_view", "id", act.getPackageName());
         View root = id == 0 ? null : act.findViewById(id);
         View rv = root == null ? null : findRenderView(root);
@@ -287,9 +298,11 @@ public final class BlockCometRecorder {
         sActivity = act;
         sGame = new GameOnlyRecorder(rv, outW, outH, fps, (int) (base * (fps / 30f)), out, (file, err) -> {
             sGame = null;
+            act.stopService(new Intent(act, RecordService.class));
             if (err == null) Toast.makeText(act, t("Video saved in My videos", "تم حفظ الفيديو في فيديوهاتي"), Toast.LENGTH_LONG).show();
             else Toast.makeText(act, t("Recording error: ", "خطأ في التسجيل: ") + err, Toast.LENGTH_LONG).show();
         });
+        sGame.projection = projection;
         try {
             sGame.start();
             Toast.makeText(act, t("Recording the game only. Stop it from the in-game menu", "يسجّل اللعبة فقط. أوقفه من قائمة اللعبة"), Toast.LENGTH_LONG).show();

@@ -49,8 +49,78 @@ final class GameOnlyRecorder {
     private volatile boolean inFlight;
     private volatile boolean muxerStarted;
     private int track = -1;
-    private long firstPts = -1, lastPts = -1;
+    private long lastPts = -1;
     private volatile long frames;
+
+    android.media.projection.MediaProjection projection; // null = no sound
+    private android.media.AudioRecord audio;
+    private MediaCodec aac;
+    private Thread audioThread;
+    private final java.util.concurrent.CountDownLatch audioTrack = new java.util.concurrent.CountDownLatch(1);
+    private long baseUs;
+
+    @android.annotation.SuppressLint({"MissingPermission", "NewApi"})
+    private void startAudio() {
+        if (projection == null || Build.VERSION.SDK_INT < 29) return;
+        try {
+            audio = new android.media.AudioRecord.Builder()
+                    .setAudioFormat(new android.media.AudioFormat.Builder().setSampleRate(44100)
+                            .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
+                            .setChannelMask(android.media.AudioFormat.CHANNEL_IN_STEREO).build())
+                    .setAudioPlaybackCaptureConfig(new android.media.AudioPlaybackCaptureConfiguration.Builder(projection)
+                            .addMatchingUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                            .addMatchingUsage(android.media.AudioAttributes.USAGE_GAME)
+                            .addMatchingUsage(android.media.AudioAttributes.USAGE_UNKNOWN).build())
+                    .build();
+            MediaFormat f = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, 44100, 2);
+            f.setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC);
+            f.setInteger(MediaFormat.KEY_BIT_RATE, 128000);
+            f.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 8192);
+            aac = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC);
+            aac.configure(f, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
+            aac.start();
+            audio.startRecording();
+            audioThread = new Thread(this::pumpAudio, "bc-rec-audio");
+        } catch (Exception e) {
+            android.util.Log.w("BlockCometRec", "no game audio", e);
+            audioThread = null;
+        }
+    }
+
+    private void pumpAudio() {
+        MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+        byte[] pcm = new byte[4096];
+        int t = -1;
+        long last = -1;
+        try {
+            while (running) {
+                int n = audio.read(pcm, 0, pcm.length);
+                int in = n > 0 ? aac.dequeueInputBuffer(10_000) : -1;
+                if (in >= 0) {
+                    ByteBuffer b = aac.getInputBuffer(in);
+                    b.clear();
+                    b.put(pcm, 0, n);
+                    aac.queueInputBuffer(in, 0, n, System.nanoTime() / 1000, 0);
+                }
+                int out;
+                while ((out = aac.dequeueOutputBuffer(info, 0)) != MediaCodec.INFO_TRY_AGAIN_LATER) {
+                    if (out == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                        t = muxer.addTrack(aac.getOutputFormat());
+                        audioTrack.countDown();
+                    } else if (out >= 0) {
+                        if (muxerStarted && t >= 0 && info.size > 0 && (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
+                            last = Math.max(last + 1, info.presentationTimeUs - baseUs);
+                            info.presentationTimeUs = Math.max(0, last);
+                            muxer.writeSampleData(t, aac.getOutputBuffer(out), info);
+                        }
+                        aac.releaseOutputBuffer(out, false);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            android.util.Log.w("BlockCometRec", "audio stopped", e);
+        }
+    }
 
     GameOnlyRecorder(View source, int w, int h, int fps, int bitrate, File file, Callback callback) {
         this.source = source; this.w = w; this.h = h; this.fps = fps; this.bitrate = bitrate;
@@ -81,7 +151,10 @@ final class GameOnlyRecorder {
         copyThread = new HandlerThread("bc-rec-copy");
         copyThread.start();
         copyHandler = new Handler(copyThread.getLooper());
+        startAudio();
+        baseUs = System.nanoTime() / 1000;
         running = true;
+        if (audioThread != null) audioThread.start();
         drainThread = new Thread(this::drain, "bc-rec-drain");
         drainThread.start();
         main.post(tick);
@@ -140,6 +213,7 @@ final class GameOnlyRecorder {
             if (idx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                 try {
                     track = muxer.addTrack(codec.getOutputFormat());
+                    if (audioThread != null) audioTrack.await(2, java.util.concurrent.TimeUnit.SECONDS);
                     muxer.start();
                     muxerStarted = true;
                 } catch (Exception e) { break; }
@@ -148,8 +222,7 @@ final class GameOnlyRecorder {
             if (idx < 0) continue;
             ByteBuffer buf = codec.getOutputBuffer(idx);
             if (buf != null && info.size > 0 && muxerStarted && (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
-                if (firstPts < 0) firstPts = info.presentationTimeUs;
-                long pts = Math.max(lastPts + 1, info.presentationTimeUs - firstPts); // strictly increasing
+                long pts = Math.max(lastPts + 1, Math.max(0, info.presentationTimeUs - baseUs)); // strictly increasing
                 lastPts = pts;
                 info.presentationTimeUs = pts;
                 buf.position(info.offset);
@@ -176,6 +249,12 @@ final class GameOnlyRecorder {
                 try { codec.signalEndOfInputStream(); } catch (Exception ignored) { }
             }
             try { drainThread.join(8000); } catch (InterruptedException ignored) { }
+            if (audioThread != null) {
+                try { audioThread.join(3000); } catch (InterruptedException ignored) { }
+            }
+            try { if (audio != null) audio.release(); } catch (Exception ignored) { }
+            try { if (aac != null) aac.release(); } catch (Exception ignored) { }
+            if (projection != null) projection.stop();
             try {
                 if (muxerStarted) muxer.stop(); else error = "no frames were captured";
             } catch (Exception e) { error = String.valueOf(e.getMessage()); }
