@@ -6,6 +6,7 @@ git fetch --depth 1 https://github.com/GoyDevv/Horizon-Android "$HORIZON_SHA"
 git checkout -q FETCH_HEAD
 python3 ../copper-custom/rebrand.py .
 python3 ../copper-custom/horizon-extras.py . || echo "horizon-extras failed; continuing without it"
+python3 ../copper-custom/horizon-record.py . || echo "horizon-record failed; continuing without it"
 python3 ../copper-custom/horizon-prepare-fix.py .
 sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
 "$sdkmanager" --sdk_root="$ANDROID_HOME" 'platforms;android-35' 'build-tools;35.0.0' 'ndk;28.2.13676358'
