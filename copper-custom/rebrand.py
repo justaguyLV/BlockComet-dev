@@ -65,6 +65,11 @@ for path in [*paths, root / "crates/horizon-threads/src/boot_paint.rs"]:
     path.write_text("\n".join(lines), encoding="utf-8")
 assert count > 20, f"only {count} names replaced"
 
+# the preset that now holds the blue colours gets a matching name
+s = theme.read_text(encoding="utf-8")
+assert s.count('"Emerald Forest"') >= 1, "preset name not found"
+theme.write_text(s.replace('"Emerald Forest"', '"BlockComet Blue"'), encoding="utf-8")
+
 # OpenGL ES by default. The setting gets a new key, so an already saved Vulkan choice moves to OpenGL
 # once; whatever is picked in Settings afterwards is kept.
 catalog = src / "android/catalog.rs"

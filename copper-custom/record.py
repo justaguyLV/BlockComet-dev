@@ -16,6 +16,7 @@ def sub(path, old, new, count=1):
 os.makedirs(os.path.join(java, "record"), exist_ok=True)
 shutil.copy(os.path.join(here, "java/BlockCometRecorder.java"), os.path.join(java, "record/BlockCometRecorder.java"))
 shutil.copy(os.path.join(here, "java/GameOnlyRecorder.java"), os.path.join(java, "record/GameOnlyRecorder.java"))
+shutil.copy(os.path.join(here, "java/CaptureService.java"), os.path.join(java, "record/CaptureService.java"))
 
 # 2. the library (JitPack is already a repository of the project)
 sub(gradle, "    implementation 'androidx.documentfile:documentfile:1.1.0'\n",
@@ -45,4 +46,9 @@ sub(manifest, '        <provider\n            android:name=".utils.scoped.Folder
 sub(manifest, '        <provider\n            android:name="androidx.core.content.FileProvider"',
     '        <receiver\n            android:name="com.hbisoft.hbrecorder.NotificationReceiver"\n            tools:node="remove" />\n'
     '        <provider\n            android:name="androidx.core.content.FileProvider"')
+# 6. game sound: a foreground service of the mediaProjection type
+sub(manifest, '    <application', '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />\n\n    <application')
+sub(manifest, '        <service android:name=".services.ProgressService"',
+    '        <service android:name="git.artdeell.mojo.record.CaptureService" android:exported="false"\n'
+    '            android:foregroundServiceType="mediaProjection" />\n        <service android:name=".services.ProgressService"')
 print("recording added")

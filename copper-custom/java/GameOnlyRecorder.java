@@ -3,6 +3,10 @@ package git.artdeell.mojo.record;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.media.AudioAttributes;
+import android.media.AudioFormat;
+import android.media.AudioPlaybackCaptureConfiguration;
+import android.media.AudioRecord;
 import android.media.MediaCodec;
 import android.media.MediaCodecInfo;
 import android.media.MediaFormat;
@@ -25,7 +29,8 @@ import java.nio.ByteBuffer;
  * "Game only" recording. Copies the frames of the game's own render surface (SurfaceView via PixelCopy, or
  * TextureView) into a hardware H.264 encoder. The on-screen controls are separate views drawn on top of the game,
  * so they are simply not in the copied frames: the player keeps seeing and using them, the video does not have them.
- * No screen-capture permission is needed. Video only (no audio).
+ * The game's own sound (only this app's) is captured with AudioPlaybackCapture, encoded to AAC and muxed in;
+ * that part needs the screen-capture permission (CaptureService) and Android 10.
  */
 final class GameOnlyRecorder {
     interface Callback { void onFinished(File file, String error); }
@@ -52,9 +57,110 @@ final class GameOnlyRecorder {
     private long firstPts = -1, lastPts = -1;
     private volatile long frames;
 
-    GameOnlyRecorder(View source, int w, int h, int fps, int bitrate, File file, Callback callback) {
+    private final boolean wantAudio;
+    private AudioRecord audioRecord;
+    private MediaCodec audioCodec;
+    private Thread audioThread;
+    private int audioTrack = -1;
+    private volatile boolean audioOn;
+    private long startNs, firstPushNs;
+    private static final int RATE = 44100;
+
+    GameOnlyRecorder(View source, int w, int h, int fps, int bitrate, boolean audio, File file, Callback callback) {
         this.source = source; this.w = w; this.h = h; this.fps = fps; this.bitrate = bitrate;
-        this.file = file; this.callback = callback;
+        this.wantAudio = audio; this.file = file; this.callback = callback;
+    }
+
+    /** True when the game sound is part of this recording. */
+    boolean hasAudio() { return audioOn; }
+
+    private void startAudio() {
+        if (!wantAudio || Build.VERSION.SDK_INT < 29 || CaptureService.projection() == null) return;
+        try {
+            AudioPlaybackCaptureConfiguration cfg = new AudioPlaybackCaptureConfiguration.Builder(CaptureService.projection())
+                    .addMatchingUsage(AudioAttributes.USAGE_GAME).addMatchingUsage(AudioAttributes.USAGE_MEDIA)
+                    .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN).addMatchingUid(android.os.Process.myUid()).build();
+            AudioFormat af = new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(RATE)
+                    .setChannelMask(AudioFormat.CHANNEL_IN_STEREO).build();
+            int buf = Math.max(AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_STEREO, AudioFormat.ENCODING_PCM_16BIT) * 2, 32768);
+            audioRecord = new AudioRecord.Builder().setAudioPlaybackCaptureConfig(cfg).setAudioFormat(af).setBufferSizeInBytes(buf).build();
+            if (audioRecord.getState() != AudioRecord.STATE_INITIALIZED) { audioRecord.release(); audioRecord = null; return; }
+            MediaFormat fmt = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, RATE, 2);
+            fmt.setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecCapabilities.AACObjectLC);
+            fmt.setInteger(MediaFormat.KEY_BIT_RATE, 128000);
+            fmt.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16384);
+            audioCodec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC);
+            audioCodec.configure(fmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
+            audioCodec.start();
+            audioOn = true;
+        } catch (Exception e) {
+            audioOn = false;
+            if (audioRecord != null) { try { audioRecord.release(); } catch (Exception ignored) { } audioRecord = null; }
+            if (audioCodec != null) { try { audioCodec.release(); } catch (Exception ignored) { } audioCodec = null; }
+        }
+    }
+
+    private void startMuxerIfReady() {
+        synchronized (muxLock) {
+            if (!muxerStarted && track >= 0 && (!audioOn || audioTrack >= 0)) {
+                muxer.start();
+                muxerStarted = true;
+            }
+        }
+    }
+
+    private final Object muxLock = new Object();
+
+    private void audioLoop() {
+        MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
+        byte[] pcm = new byte[8192];
+        long frames = 0, offsetUs = -1;
+        boolean eos = false;
+        try { audioRecord.startRecording(); } catch (Exception e) { audioOn = false; startMuxerIfReady(); return; }
+        while (true) {
+            if (!eos) {
+                int n = audioRecord.read(pcm, 0, pcm.length);
+                if (n > 0) {
+                    if (offsetUs < 0) offsetUs = Math.max(0, (System.nanoTime() - startNs) / 1000);
+                    int in = audioCodec.dequeueInputBuffer(10_000);
+                    if (in >= 0) {
+                        ByteBuffer b = audioCodec.getInputBuffer(in);
+                        b.clear();
+                        b.put(pcm, 0, n);
+                        audioCodec.queueInputBuffer(in, 0, n, offsetUs + frames * 1_000_000L / RATE, 0);
+                        frames += n / 4; // 16-bit stereo
+                    }
+                }
+                if (!running) {
+                    int in = audioCodec.dequeueInputBuffer(100_000);
+                    if (in >= 0) {
+                        audioCodec.queueInputBuffer(in, 0, 0, offsetUs + frames * 1_000_000L / RATE, MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+                        eos = true;
+                    }
+                }
+            }
+            int idx = audioCodec.dequeueOutputBuffer(info, eos ? 20_000 : 0);
+            if (idx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                try {
+                    synchronized (muxLock) { audioTrack = muxer.addTrack(audioCodec.getOutputFormat()); }
+                    startMuxerIfReady();
+                } catch (Exception e) { break; }
+            } else if (idx >= 0) {
+                ByteBuffer buf = audioCodec.getOutputBuffer(idx);
+                if (buf != null && info.size > 0 && (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
+                    synchronized (muxLock) {
+                        if (muxerStarted && audioTrack >= 0) {
+                            buf.position(info.offset);
+                            buf.limit(info.offset + info.size);
+                            try { muxer.writeSampleData(audioTrack, buf, info); } catch (Exception ignored) { }
+                        }
+                    }
+                }
+                audioCodec.releaseOutputBuffer(idx, false);
+                if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) break;
+            }
+        }
+        try { audioRecord.stop(); } catch (Exception ignored) { }
     }
 
     void start() throws IOException {
@@ -74,6 +180,8 @@ final class GameOnlyRecorder {
         input = codec.createInputSurface();
         codec.start();
         muxer = new MediaMuxer(file.getAbsolutePath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+        startNs = System.nanoTime();
+        startAudio();
         bitmaps[0] = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         bitmaps[1] = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         bitmaps[0].setHasAlpha(false);
@@ -84,6 +192,7 @@ final class GameOnlyRecorder {
         running = true;
         drainThread = new Thread(this::drain, "bc-rec-drain");
         drainThread.start();
+        if (audioOn) { audioThread = new Thread(this::audioLoop, "bc-rec-audio"); audioThread.start(); }
         main.post(tick);
     }
 
@@ -126,6 +235,7 @@ final class GameOnlyRecorder {
                 bmp.setHasAlpha(false);
                 c.drawBitmap(bmp, 0, 0, null);
                 input.unlockCanvasAndPost(c);
+                if (firstPushNs == 0) firstPushNs = System.nanoTime();
                 frames++;
             } catch (Exception ignored) { }
         }
@@ -139,22 +249,25 @@ final class GameOnlyRecorder {
             if (idx == MediaCodec.INFO_TRY_AGAIN_LATER) continue;
             if (idx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                 try {
-                    track = muxer.addTrack(codec.getOutputFormat());
-                    muxer.start();
-                    muxerStarted = true;
+                    synchronized (muxLock) { track = muxer.addTrack(codec.getOutputFormat()); }
+                    startMuxerIfReady();
                 } catch (Exception e) { break; }
                 continue;
             }
             if (idx < 0) continue;
             ByteBuffer buf = codec.getOutputBuffer(idx);
-            if (buf != null && info.size > 0 && muxerStarted && (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
+            if (buf != null && info.size > 0 && (info.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
                 if (firstPts < 0) firstPts = info.presentationTimeUs;
-                long pts = Math.max(lastPts + 1, info.presentationTimeUs - firstPts); // strictly increasing
+                // line the video up with the sound: both clocks start when the recording starts
+                long offset = firstPushNs == 0 ? 0 : Math.max(0, (firstPushNs - startNs) / 1000);
+                long pts = Math.max(lastPts + 1, info.presentationTimeUs - firstPts + offset); // strictly increasing
                 lastPts = pts;
                 info.presentationTimeUs = pts;
                 buf.position(info.offset);
                 buf.limit(info.offset + info.size);
-                try { muxer.writeSampleData(track, buf, info); } catch (Exception ignored) { }
+                synchronized (muxLock) {
+                    if (muxerStarted) { try { muxer.writeSampleData(track, buf, info); } catch (Exception ignored) { } }
+                }
             }
             try { codec.releaseOutputBuffer(idx, false); } catch (Exception e) { break; }
             if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) break;
@@ -176,6 +289,9 @@ final class GameOnlyRecorder {
                 try { codec.signalEndOfInputStream(); } catch (Exception ignored) { }
             }
             try { drainThread.join(8000); } catch (InterruptedException ignored) { }
+            if (audioThread != null) { try { audioThread.join(8000); } catch (InterruptedException ignored) { } }
+            if (audioCodec != null) { try { audioCodec.stop(); } catch (Exception ignored) { } try { audioCodec.release(); } catch (Exception ignored) { } }
+            if (audioRecord != null) { try { audioRecord.release(); } catch (Exception ignored) { } }
             try {
                 if (muxerStarted) muxer.stop(); else error = "no frames were captured";
             } catch (Exception e) { error = String.valueOf(e.getMessage()); }

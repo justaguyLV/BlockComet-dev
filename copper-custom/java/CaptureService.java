@@ -1,0 +1,74 @@
+package git.artdeell.mojo.record;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.media.projection.MediaProjection;
+import android.media.projection.MediaProjectionManager;
+import android.os.Build;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+
+/**
+ * Holds the screen-capture permission while a video is recorded. Android only hands out the game's sound
+ * (AudioPlaybackCapture) to an app that runs a foreground service of the mediaProjection type.
+ */
+public final class CaptureService extends Service {
+    private static final String CHANNEL = "blockcomet_capture";
+    private static final String EXTRA_CODE = "code", EXTRA_DATA = "data";
+    private static volatile MediaProjection sProjection;
+    private static volatile Runnable sReady;
+
+    /** The permission for the running capture, or null. */
+    static MediaProjection projection() { return sProjection; }
+
+    /** Starts the service with the result of the system capture dialog; onReady runs on the main thread. */
+    static void start(Context c, int resultCode, Intent data, Runnable onReady) {
+        sReady = onReady;
+        Intent i = new Intent(c, CaptureService.class).putExtra(EXTRA_CODE, resultCode).putExtra(EXTRA_DATA, data);
+        if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
+    }
+
+    static void release(Context c) {
+        MediaProjection p = sProjection;
+        sProjection = null;
+        sReady = null;
+        if (p != null) {
+            try { p.stop(); } catch (Exception ignored) { }
+        }
+        c.stopService(new Intent(c, CaptureService.class));
+    }
+
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent == null || !intent.hasExtra(EXTRA_DATA)) { stopSelf(); return START_NOT_STICKY; }
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (Build.VERSION.SDK_INT >= 26) {
+            nm.createNotificationChannel(new NotificationChannel(CHANNEL, "BlockComet recording", NotificationManager.IMPORTANCE_LOW));
+        }
+        Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
+        Notification n = b.setSmallIcon(android.R.drawable.ic_menu_camera).setContentTitle("BlockComet")
+                .setContentText("Recording the game").setOngoing(true).build();
+        if (Build.VERSION.SDK_INT >= 29) startForeground(4210, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
+        else startForeground(4210, n);
+        try {
+            MediaProjectionManager mpm = (MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE);
+            MediaProjection p = mpm.getMediaProjection(intent.getIntExtra(EXTRA_CODE, 0), (Intent) intent.getParcelableExtra(EXTRA_DATA));
+            p.registerCallback(new MediaProjection.Callback() {
+                @Override public void onStop() { sProjection = null; }
+            }, new Handler(Looper.getMainLooper()));
+            sProjection = p;
+        } catch (Exception e) {
+            sProjection = null;
+        }
+        Runnable ready = sReady;
+        sReady = null;
+        if (ready != null) new Handler(Looper.getMainLooper()).post(ready);
+        return START_NOT_STICKY;
+    }
+
+    @Override public IBinder onBind(Intent intent) { return null; }
+}
