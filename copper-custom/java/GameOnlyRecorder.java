@@ -58,6 +58,9 @@ final class GameOnlyRecorder {
     private volatile long frames;
 
     private final boolean wantAudio;
+    private final android.media.projection.MediaProjection screen;
+    private final int dpi;
+    private android.hardware.display.VirtualDisplay display;
     private AudioRecord audioRecord;
     private MediaCodec audioCodec;
     private Thread audioThread;
@@ -67,8 +70,14 @@ final class GameOnlyRecorder {
     private static final int RATE = 44100;
 
     GameOnlyRecorder(View source, int w, int h, int fps, int bitrate, boolean audio, File file, Callback callback) {
+        this(source, w, h, fps, bitrate, audio, null, 0, file, callback);
+    }
+
+    /** screen != null: records the whole screen through a virtual display instead of copying a view. */
+    GameOnlyRecorder(View source, int w, int h, int fps, int bitrate, boolean audio,
+                     android.media.projection.MediaProjection screen, int dpi, File file, Callback callback) {
         this.source = source; this.w = w; this.h = h; this.fps = fps; this.bitrate = bitrate;
-        this.wantAudio = audio; this.file = file; this.callback = callback;
+        this.wantAudio = audio; this.screen = screen; this.dpi = dpi; this.file = file; this.callback = callback;
     }
 
     /** True when the game sound is part of this recording. */
@@ -193,7 +202,13 @@ final class GameOnlyRecorder {
         drainThread = new Thread(this::drain, "bc-rec-drain");
         drainThread.start();
         if (audioOn) { audioThread = new Thread(this::audioLoop, "bc-rec-audio"); audioThread.start(); }
-        main.post(tick);
+        if (screen != null) {
+            firstPushNs = startNs;
+            display = screen.createVirtualDisplay("BlockComet", w, h, dpi,
+                    android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, input, null, null);
+        } else {
+            main.post(tick);
+        }
     }
 
     private final Runnable tick = new Runnable() {
@@ -266,7 +281,7 @@ final class GameOnlyRecorder {
                 buf.position(info.offset);
                 buf.limit(info.offset + info.size);
                 synchronized (muxLock) {
-                    if (muxerStarted) { try { muxer.writeSampleData(track, buf, info); } catch (Exception ignored) { } }
+                    if (muxerStarted) { try { muxer.writeSampleData(track, buf, info); if (screen != null) frames++; } catch (Exception ignored) { } }
                 }
             }
             try { codec.releaseOutputBuffer(idx, false); } catch (Exception e) { break; }
@@ -283,6 +298,7 @@ final class GameOnlyRecorder {
             running = false;
         }
         main.removeCallbacks(tick);
+        if (display != null) { try { display.release(); } catch (Exception ignored) { } }
         new Thread(() -> {
             String error = null;
             synchronized (lock) {

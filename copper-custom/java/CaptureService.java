@@ -22,6 +22,11 @@ public final class CaptureService extends Service {
     private static final String EXTRA_CODE = "code", EXTRA_DATA = "data";
     private static volatile MediaProjection sProjection;
     private static volatile Runnable sReady;
+    private static volatile Runnable sStop;
+    private static final String ACTION_STOP = "git.artdeell.mojo.record.STOP";
+
+    /** What the notification's Stop button does. */
+    static void setStopHandler(Runnable r) { sStop = r; }
 
     /** The permission for the running capture, or null. */
     static MediaProjection projection() { return sProjection; }
@@ -37,6 +42,7 @@ public final class CaptureService extends Service {
         MediaProjection p = sProjection;
         sProjection = null;
         sReady = null;
+        sStop = null;
         if (p != null) {
             try { p.stop(); } catch (Exception ignored) { }
         }
@@ -44,14 +50,26 @@ public final class CaptureService extends Service {
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && ACTION_STOP.equals(intent.getAction())) {
+            Runnable stop = sStop;
+            if (stop != null) stop.run();
+            return START_NOT_STICKY;
+        }
         if (intent == null || !intent.hasExtra(EXTRA_DATA)) { stopSelf(); return START_NOT_STICKY; }
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= 26) {
             nm.createNotificationChannel(new NotificationChannel(CHANNEL, "BlockComet recording", NotificationManager.IMPORTANCE_LOW));
         }
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
-        Notification n = b.setSmallIcon(android.R.drawable.ic_menu_camera).setContentTitle("BlockComet")
-                .setContentText("Recording the game").setOngoing(true).build();
+        b.setSmallIcon(android.R.drawable.ic_menu_camera).setContentTitle("BlockComet")
+                .setContentText("Recording the game").setOngoing(true);
+        if (Build.VERSION.SDK_INT >= 23) {
+            android.app.PendingIntent stopIntent = android.app.PendingIntent.getService(this, 1,
+                    new Intent(this, CaptureService.class).setAction(ACTION_STOP), android.app.PendingIntent.FLAG_IMMUTABLE);
+            b.addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, android.R.drawable.ic_media_pause),
+                    "Stop", stopIntent).build());
+        }
+        Notification n = b.build();
         if (Build.VERSION.SDK_INT >= 29) startForeground(4210, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
         else startForeground(4210, n);
         try {

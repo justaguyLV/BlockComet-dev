@@ -88,6 +88,19 @@ sub(manifest, "    </application>",
     '        </activity>\n    </application>')
 
 # 4. our class + the button (last in the main menu list)
+# recording with game sound inside the Rust game (java/HorizonRecorder.java)
+os.makedirs(os.path.join(java, "record"), exist_ok=True)
+horizon_activity = os.path.join(gdir, "HorizonActivity.java")
+sub(horizon_activity, "        super.onCreate(savedInstanceState);\n        applyHighRefreshRate(this, 0);\n    }\n",
+    "        super.onCreate(savedInstanceState);\n        applyHighRefreshRate(this, 0);\n        git.artdeell.mojo.record.HorizonRecorder.attach(this);\n    }\n")
+sub(horizon_activity, "        super.onActivityResult(request, result, data);\n",
+    "        super.onActivityResult(request, result, data);\n        if (git.artdeell.mojo.record.HorizonRecorder.onResult(this, request, result, data)) return;\n")
+sub(horizon_activity, "    @Override protected void onActivityResult(",
+    "    @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {\n"
+    "        super.onRequestPermissionsResult(request, permissions, results);\n"
+    "        git.artdeell.mojo.record.HorizonRecorder.onPermission(this, request, results);\n    }\n\n"
+    "    @Override protected void onActivityResult(")
+
 os.makedirs(os.path.join(java, "rustmc"), exist_ok=True)
 shutil.copy(os.path.join(here, "java/RustMinecraft.java"), os.path.join(java, "rustmc/RustMinecraft.java"))
 # both orientations have their own main menu: the button goes into each one

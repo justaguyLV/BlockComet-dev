@@ -61,6 +61,8 @@ public final class BlockCometRecorder {
         return out;
     }
 
+    public static File recordingsDirFor(Context c) { return recordingsDir(c); }
+
     public static File recordingsDir(Context c) {
         File base = c.getExternalFilesDir("Recordings");
         if (base == null) base = new File(c.getFilesDir(), "Recordings");
