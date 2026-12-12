@@ -63,6 +63,14 @@ final class GameOnlyRecorder {
     private android.hardware.display.VirtualDisplay display;
     private AudioRecord audioRecord, micRecord;
     private boolean mic;
+    private volatile int peak, readErrors, lastReadError;
+    private volatile long capturedFrames;
+
+    /** What the game-sound capture really did, to show after a recording (0..100 for the loudest moment). */
+    int audioPeakPercent() { return peak * 100 / 32768; }
+    long audioSeconds() { return capturedFrames / RATE; }
+    int audioErrors() { return readErrors; }
+    int audioLastError() { return lastReadError; }
     private Runnable onSilent;
     void setMic(boolean mic) { this.mic = mic; }
     /** Runs once (main thread) if no game sound has been heard after a few seconds. */
@@ -145,12 +153,13 @@ final class GameOnlyRecorder {
         while (true) {
             if (!eos) {
                 int n = audioRecord.read(pcm, 0, pcm.length);
+                if (n < 0) { readErrors++; lastReadError = n; }
                 if (n > 0) {
-                    if (!heard) {
-                        for (int i = 0; i + 1 < n; i += 2) {
-                            if (pcm[i] != 0 || (pcm[i + 1] != 0 && pcm[i + 1] != -1)) { heard = true; break; }
-                        }
+                    for (int i = 0; i + 1 < n; i += 2) {
+                        int v = Math.abs((short) ((pcm[i] & 0xff) | (pcm[i + 1] << 8)));
+                        if (v > peak) peak = v;
                     }
+                    heard = peak > 30;
                     if (micRecord != null) {
                         int m = micRecord.read(micPcm, 0, Math.min(n / 2, micPcm.length), AudioRecord.READ_NON_BLOCKING);
                         // the microphone is mono: add each sample to the left and the right game channel
@@ -174,6 +183,7 @@ final class GameOnlyRecorder {
                         b.put(pcm, 0, n);
                         audioCodec.queueInputBuffer(in, 0, n, offsetUs + frames * 1_000_000L / RATE, 0);
                         frames += n / 4; // 16-bit stereo
+                        capturedFrames = frames;
                     }
                 }
                 if (!running) {

@@ -130,11 +130,12 @@ public final class HorizonRecorder {
             File dir = BlockCometRecorder.recordingsDirFor(act);
             File out = new File(dir, "BlockComet_Rust_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date()) + ".mp4");
             sRecorder = new GameOnlyRecorder(null, w, h, fps, (int) (base * (fps / 30f)), true, CaptureService.projection(), dm.densityDpi, out, (file, err) -> {
+                GameOnlyRecorder finished = sRecorder;
                 sRecorder = null;
                 CaptureService.release(act);
                 setButtonVisible(true);
                 Toast.makeText(act, err == null
-                        ? t("Video saved: ", "تم حفظ الفيديو: ") + file.getName()
+                        ? t("Video saved: ", "تم حفظ الفيديو: ") + file.getName() + ". " + BlockCometRecorder.soundReport(finished, true)
                         : t("Recording error: ", "خطأ في التسجيل: ") + err, Toast.LENGTH_LONG).show();
             });
             sRecorder.setMic(p.getBoolean("mic", false));

@@ -176,6 +176,15 @@ public final class BlockCometRecorder {
         setControlsHidden(false);
     }
 
+    /** One line that says what happened to the game sound, so a missing sound can be explained. */
+    static String soundReport(GameOnlyRecorder r, boolean wanted) {
+        if (!wanted) return t("Game sound: not recorded (no permission).", "صوت اللعبة: ما انسجّل (بدون إذن).");
+        if (r == null || !r.hasAudio()) return t("Game sound: the capture could not start.", "صوت اللعبة: تعذّر بدء الالتقاط.");
+        String detail = " (" + r.audioSeconds() + "s, " + r.audioErrors() + " errors" + (r.audioErrors() > 0 ? " " + r.audioLastError() : "") + ")";
+        if (r.audioPeakPercent() == 0) return t("Game sound: SILENT, nothing reached the recorder", "صوت اللعبة: صامت، ما وصل شيء للمسجّل") + detail;
+        return t("Game sound: captured, loudest ", "صوت اللعبة: انسجّل، أعلى مستوى ") + r.audioPeakPercent() + "%" + detail;
+    }
+
     private static void ui(Runnable r) {
         if (sActivity != null) sActivity.runOnUiThread(r);
     }
@@ -238,10 +247,11 @@ public final class BlockCometRecorder {
         File out = new File(recordingsDir(act), "BlockComet_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date()) + ".mp4");
         sActivity = act;
         GameOnlyRecorder.Callback done = (file, err) -> {
+            GameOnlyRecorder finished = sGame;
             sGame = null;
             CaptureService.release(act);
             setControlsHidden(false);
-            if (err == null) Toast.makeText(act, t("Video saved in My videos", "تم حفظ الفيديو في فيديوهاتي"), Toast.LENGTH_LONG).show();
+            if (err == null) Toast.makeText(act, t("Video saved in My videos. ", "تم حفظ الفيديو في فيديوهاتي. ") + soundReport(finished, sound), Toast.LENGTH_LONG).show();
             else Toast.makeText(act, t("Recording error: ", "خطأ في التسجيل: ") + err, Toast.LENGTH_LONG).show();
         };
         try {
