@@ -143,11 +143,22 @@ public final class BlockCometRecorder {
                 new ActivityResultContracts.RequestPermission(), granted -> {
                     if (holder[0] != null) holder[0].unregister();
                     if (granted) { askCapture(act); return; }
-                    Toast.makeText(act, t("Android needs the microphone permission to capture the game sound", "أندرويد يحتاج إذن الميكروفون عشان يلتقط صوت اللعبة"), Toast.LENGTH_LONG).show();
-                    if (gameOnly) beginRecording(act, false);
+                    soundPermissionDialog(act, gameOnly);
                 });
         holder[0] = l;
         l.launch(android.Manifest.permission.RECORD_AUDIO);
+    }
+
+    /** Android only hands out the game sound to an app that has the microphone permission: send the user to allow it. */
+    private static void soundPermissionDialog(GameActivity act, boolean gameOnly) {
+        new AlertDialog.Builder(act).setTitle(t("Game sound is off", "صوت اللعبة مطفي"))
+                .setMessage(t("Android only lets an app record the game's sound when the Microphone permission is allowed. Open the settings, allow Microphone, then record again.",
+                        "أندرويد ما يسمح للتطبيق يسجّل صوت اللعبة إلا إذا إذن الميكروفون مسموح. افتح الإعدادات، اسمح بالميكروفون، وبعدها سجّل من جديد."))
+                .setPositiveButton(t("Open settings", "فتح الإعدادات"), (d, w) -> act.startActivity(
+                        new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + act.getPackageName()))))
+                .setNegativeButton(gameOnly ? t("Record without sound", "سجّل بدون صوت") : t("Cancel", "إلغاء"),
+                        (d, w) -> { if (gameOnly) beginRecording(act, false); })
+                .show();
     }
 
     private static void askCapture(GameActivity act) {
