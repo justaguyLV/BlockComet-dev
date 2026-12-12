@@ -32,8 +32,7 @@ import git.artdeell.mojo.input.ControlLayout;
 import git.artdeell.mojo.input.buttons.ControlInterface;
 
 /**
- * BlockComet in-game video recording. Wraps the open-source HBRecorder library (MIT), which uses Android's own
- * screen-capture API, so it behaves the same on every device (no per-chip or per-vendor code).
+ * BlockComet in-game video recording, built on the open-source RootEncoder library (Apache-2.0); see ProRecorder.
  * Videos are saved in the launcher's own folder (Android/data/&lt;app&gt;/files/Recordings) and listed in "My videos".
  */
 public final class BlockCometRecorder {
@@ -44,7 +43,7 @@ public final class BlockCometRecorder {
     private static boolean sControlsWereVisible;
     private static boolean sControlsHidden;
     private static int[] sSavedVisibility = new int[0];
-    private static GameOnlyRecorder sGame;
+    private static ProRecorder sGame;
 
     private static boolean ar() { return "ar".equals(Locale.getDefault().getLanguage()); }
     private static String t(String en, String arabic) { return ar() ? arabic : en; }
@@ -89,7 +88,7 @@ public final class BlockCometRecorder {
     // ---- settings ----------------------------------------------------------------------------------------------
 
     private static final int[] FPS = {24, 30, 60};
-    private static final int[] QUALITY = {480, 720, 1080};
+    private static final int[] QUALITY = {720, 1080, 1440};
 
     private static int next(int[] values, int cur) {
         for (int i = 0; i < values.length; i++) if (values[i] == cur) return values[(i + 1) % values.length];
@@ -98,16 +97,14 @@ public final class BlockCometRecorder {
 
     private static void settings(GameActivity act) {
         SharedPreferences p = prefs(act);
-        int fps = p.getInt("fps", 30), q = p.getInt("quality", 720);
+        int fps = p.getInt("fps", 30), q = p.getInt("quality", 1080);
         boolean mic = p.getBoolean("mic", false), hide = p.getBoolean("hide_controls", true);
-        boolean gameOnly = p.getBoolean("game_only", true);
         String on = t("on", "مفعّل"), off = t("off", "متوقف");
         String[] items = {
                 "FPS: " + fps,
                 t("Quality: ", "الجودة: ") + q + "p",
                 t("Microphone, mixed with the game sound: ", "الميكروفون، ينمزج مع صوت اللعبة: ") + (mic ? on : off),
-                t("Game only: controls stay on your screen, not in the video: ", "اللعبة فقط: الأزرار لك وما تظهر في الفيديو: ") + (gameOnly ? on : off),
-                t("Full-screen mode: hide controls: ", "وضع الشاشة الكاملة: إخفاء الأزرار: ") + (hide ? on : off)
+                t("Hide controls while recording: ", "إخفاء الأزرار أثناء التسجيل: ") + (hide ? on : off)
         };
         new AlertDialog.Builder(act).setTitle(t("Recording settings", "إعدادات التسجيل"))
                 .setItems(items, (d, which) -> {
@@ -115,7 +112,6 @@ public final class BlockCometRecorder {
                     if (which == 0) e.putInt("fps", next(FPS, fps));
                     else if (which == 1) e.putInt("quality", next(QUALITY, q));
                     else if (which == 2) e.putBoolean("mic", !mic);
-                    else if (which == 3) e.putBoolean("game_only", !gameOnly);
                     else e.putBoolean("hide_controls", !hide);
                     e.apply();
                     settings(act); // show the new value
@@ -125,16 +121,10 @@ public final class BlockCometRecorder {
 
     // ---- start / stop ------------------------------------------------------------------------------------------
 
-    /** Game sound always goes into the video; the microphone is added on top when it is switched on. */
+    /** Game sound always goes into the video; the microphone is mixed in when it is switched on. */
     private static void start(GameActivity act) {
-        boolean gameOnly = prefs(act).getBoolean("game_only", true);
         if (Build.VERSION.SDK_INT < 29) {
-            if (!gameOnly) {
-                Toast.makeText(act, t("Full-screen recording needs Android 10 or newer", "تسجيل الشاشة الكاملة يحتاج أندرويد 10 أو أحدث"), Toast.LENGTH_LONG).show();
-                return;
-            }
-            Toast.makeText(act, t("Game sound needs Android 10 or newer: recording without sound", "صوت اللعبة يحتاج أندرويد 10 أو أحدث: التسجيل بدون صوت"), Toast.LENGTH_LONG).show();
-            beginRecording(act, false);
+            Toast.makeText(act, t("Recording with game sound needs Android 10 or newer", "التسجيل مع صوت اللعبة يحتاج أندرويد 10 أو أحدث"), Toast.LENGTH_LONG).show();
             return;
         }
         if (ContextCompat.checkSelfPermission(act, android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) { askCapture(act); return; }
@@ -143,21 +133,20 @@ public final class BlockCometRecorder {
                 new ActivityResultContracts.RequestPermission(), granted -> {
                     if (holder[0] != null) holder[0].unregister();
                     if (granted) { askCapture(act); return; }
-                    soundPermissionDialog(act, gameOnly);
+                    soundPermissionDialog(act);
                 });
         holder[0] = l;
         l.launch(android.Manifest.permission.RECORD_AUDIO);
     }
 
     /** Android only hands out the game sound to an app that has the microphone permission: send the user to allow it. */
-    private static void soundPermissionDialog(GameActivity act, boolean gameOnly) {
+    private static void soundPermissionDialog(GameActivity act) {
         new AlertDialog.Builder(act).setTitle(t("Game sound is off", "صوت اللعبة مطفي"))
                 .setMessage(t("Android only lets an app record the game's sound when the Microphone permission is allowed. Open the settings, allow Microphone, then record again.",
                         "أندرويد ما يسمح للتطبيق يسجّل صوت اللعبة إلا إذا إذن الميكروفون مسموح. افتح الإعدادات، اسمح بالميكروفون، وبعدها سجّل من جديد."))
                 .setPositiveButton(t("Open settings", "فتح الإعدادات"), (d, w) -> act.startActivity(
                         new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + act.getPackageName()))))
-                .setNegativeButton(gameOnly ? t("Record without sound", "سجّل بدون صوت") : t("Cancel", "إلغاء"),
-                        (d, w) -> { if (gameOnly) beginRecording(act, false); })
+                .setNegativeButton(t("Cancel", "إلغاء"), null)
                 .show();
     }
 
@@ -169,10 +158,9 @@ public final class BlockCometRecorder {
                 new ActivityResultContracts.StartActivityForResult(), result -> {
                     if (holder[0] != null) holder[0].unregister();
                     if (result.getResultCode() == Activity.RESULT_OK && result.getData() != null) {
-                        CaptureService.start(act, result.getResultCode(), result.getData(), () -> beginRecording(act, true));
+                        CaptureService.start(act, result.getResultCode(), result.getData(), () -> beginRecording(act));
                     } else {
                         Toast.makeText(act, t("Recording was not allowed", "لم يتم السماح بالتسجيل"), Toast.LENGTH_SHORT).show();
-                        if (prefs(act).getBoolean("game_only", true)) beginRecording(act, false);
                     }
                 });
         holder[0] = l;
@@ -185,15 +173,6 @@ public final class BlockCometRecorder {
             sGame.stop();
         }
         setControlsHidden(false);
-    }
-
-    /** One line that says what happened to the game sound, so a missing sound can be explained. */
-    static String soundReport(GameOnlyRecorder r, boolean wanted) {
-        if (!wanted) return t("Game sound: not recorded (no permission).", "صوت اللعبة: ما انسجّل (بدون إذن).");
-        if (r == null || !r.hasAudio()) return t("Game sound: the capture could not start.", "صوت اللعبة: تعذّر بدء الالتقاط.");
-        String detail = " (" + r.audioSeconds() + "s, " + r.audioErrors() + " errors" + (r.audioErrors() > 0 ? " " + r.audioLastError() : "") + ")";
-        if (r.audioPeakPercent() == 0) return t("Game sound: SILENT, nothing reached the recorder", "صوت اللعبة: صامت، ما وصل شيء للمسجّل") + detail;
-        return t("Game sound: captured, loudest ", "صوت اللعبة: انسجّل، أعلى مستوى ") + r.audioPeakPercent() + "%" + detail;
     }
 
     private static void ui(Runnable r) {
@@ -232,69 +211,30 @@ public final class BlockCometRecorder {
         }
     }
 
-    // ---- game only ---------------------------------------------------------------------------------------------
-
-    private static View findRenderView(View v) {
-        if (v instanceof android.view.SurfaceView || v instanceof android.view.TextureView) return v;
-        if (v instanceof ViewGroup) {
-            ViewGroup g = (ViewGroup) v;
-            for (int i = 0; i < g.getChildCount(); i++) {
-                View f = findRenderView(g.getChildAt(i));
-                if (f != null) return f;
-            }
-        }
-        return null;
-    }
-
-    /** sound: the capture permission is held, so the game sound can be recorded. */
-    private static void beginRecording(GameActivity act, boolean sound) {
+    private static void beginRecording(GameActivity act) {
         SharedPreferences p = prefs(act);
-        boolean gameOnly = p.getBoolean("game_only", true);
-        boolean mic = sound && p.getBoolean("mic", false)
-                && ContextCompat.checkSelfPermission(act, android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
-        int fps = p.getInt("fps", 30), q = p.getInt("quality", 720);
-        int base = q >= 1080 ? 10_000_000 : q >= 720 ? 5_000_000 : 2_500_000;
-        int bitrate = (int) (base * (fps / 30f));
+        int fps = p.getInt("fps", 30), q = p.getInt("quality", 1080);
+        int base = q >= 1440 ? 20_000_000 : q >= 1080 ? 12_000_000 : 7_000_000;
         File out = new File(recordingsDir(act), "BlockComet_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date()) + ".mp4");
         sActivity = act;
-        GameOnlyRecorder.Callback done = (file, err) -> {
-            GameOnlyRecorder finished = sGame;
-            sGame = null;
-            CaptureService.release(act);
-            setControlsHidden(false);
-            if (err == null) Toast.makeText(act, t("Video saved in My videos. ", "تم حفظ الفيديو في فيديوهاتي. ") + soundReport(finished, sound), Toast.LENGTH_LONG).show();
-            else Toast.makeText(act, t("Recording error: ", "خطأ في التسجيل: ") + err, Toast.LENGTH_LONG).show();
-        };
         try {
-            if (gameOnly) {
-                int id = act.getResources().getIdentifier("main_game_render_view", "id", act.getPackageName());
-                View root = id == 0 ? null : act.findViewById(id);
-                View rv = root == null ? null : findRenderView(root);
-                if (rv == null || rv.getWidth() <= 0 || rv.getHeight() <= 0) {
-                    CaptureService.release(act);
-                    Toast.makeText(act, t("The game is not ready to record yet", "اللعبة ما جهزت للتسجيل بعد"), Toast.LENGTH_LONG).show();
-                    return;
-                }
-                float scale = Math.min(1f, (float) q / Math.min(rv.getWidth(), rv.getHeight()));
-                int outW = Math.max(2, ((int) (rv.getWidth() * scale)) & ~1), outH = Math.max(2, ((int) (rv.getHeight() * scale)) & ~1);
-                sGame = new GameOnlyRecorder(rv, outW, outH, fps, bitrate, sound, out, done);
-            } else {
-                if (CaptureService.projection() == null) throw new IllegalStateException("no capture permission");
-                DisplayMetrics dm = new DisplayMetrics();
-                act.getWindowManager().getDefaultDisplay().getRealMetrics(dm);
-                float scale = Math.min(1f, (float) q / Math.min(dm.widthPixels, dm.heightPixels));
-                int outW = Math.max(2, ((int) (dm.widthPixels * scale)) & ~1), outH = Math.max(2, ((int) (dm.heightPixels * scale)) & ~1);
-                sGame = new GameOnlyRecorder(null, outW, outH, fps, bitrate, sound, CaptureService.projection(), dm.densityDpi, out, done);
-                if (p.getBoolean("hide_controls", true)) setControlsHidden(true);
-            }
-            sGame.setMic(mic);
-            sGame.setOnSilent(() -> Toast.makeText(act, t("No game sound is being captured. Turn on \"Forcefully use OpenSL\" in Settings > Experimental",
-                    "ما يتم التقاط صوت اللعبة. شغّل \"Forcefully use OpenSL\" من الإعدادات > Experimental"), Toast.LENGTH_LONG).show());
+            if (CaptureService.projection() == null) throw new IllegalStateException("no capture permission");
+            DisplayMetrics dm = new DisplayMetrics();
+            act.getWindowManager().getDefaultDisplay().getRealMetrics(dm);
+            float scale = Math.min(1f, (float) q / Math.min(dm.widthPixels, dm.heightPixels));
+            int w = ((int) (dm.widthPixels * scale)) & ~1, h = ((int) (dm.heightPixels * scale)) & ~1;
+            sGame = new ProRecorder(act, CaptureService.projection(), w, h, fps, (int) (base * (fps / 30f)),
+                    p.getBoolean("mic", false), out, (file, err) -> {
+                sGame = null;
+                CaptureService.release(act);
+                setControlsHidden(false);
+                Toast.makeText(act, err == null ? t("Video saved in My videos", "تم حفظ الفيديو في فيديوهاتي")
+                        : t("Recording error: ", "خطأ في التسجيل: ") + err, Toast.LENGTH_LONG).show();
+            });
+            CaptureService.setStopHandler(() -> ui(() -> stop(act)));
             sGame.start();
-            Toast.makeText(act, sound && !sGame.hasAudio()
-                    ? t("Recording, but the game sound could not start", "يسجّل لكن تعذّر تشغيل صوت اللعبة")
-                    : t("Recording" + (sound ? " with game sound" : "") + (mic ? " and microphone" : "") + ". Stop it from the in-game menu",
-                        "يسجّل" + (sound ? " مع صوت اللعبة" : "") + (mic ? " والميكروفون" : "") + ". أوقفه من قائمة اللعبة"), Toast.LENGTH_LONG).show();
+            if (p.getBoolean("hide_controls", true)) setControlsHidden(true);
+            Toast.makeText(act, t("Recording with game sound", "يسجّل مع صوت اللعبة"), Toast.LENGTH_SHORT).show();
         } catch (Exception e) {
             sGame = null;
             CaptureService.release(act);

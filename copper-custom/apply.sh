@@ -614,7 +614,7 @@ grep -q 'android:supportsRtl="true"' "$MANIFEST"
 python3 "$HERE/rtlfix.py" "$RES"
 
 
-# 21. Video recording in game (HBRecorder, in-game menu entry, settings, "My videos")
+# 21. Video recording in game (RootEncoder, in-game menu entry, settings, "My videos")
 python3 "$HERE/record.py" "$RES" "$JAVA" "$HERE" "$P"
 
 # 22. "Minecraft in Rust": download + install the pinned community Android build of Horizon

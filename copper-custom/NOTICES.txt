@@ -50,3 +50,5 @@ Horizon (Minecraft Java rewritten in Rust), Android build
   Not an official Minecraft product; not approved by or associated with Mojang or Microsoft.
 
 BlockComet builds this library from the same source commit with a changed name, colours and logo in the launcher UI (copper-custom/rebrand.py).
+
+RootEncoder 2.6.4 (screen recording), Apache License 2.0, https://github.com/pedroSG94/RootEncoder

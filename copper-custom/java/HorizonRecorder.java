@@ -35,7 +35,7 @@ public final class HorizonRecorder {
     private static final int REQ_PERMISSION = 4210, REQ_CAPTURE = 4211;
     private static TextView sButton;
     private static WindowManager sWindowManager;
-    private static GameOnlyRecorder sRecorder;
+    private static ProRecorder sRecorder;
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     private static boolean ar() { return "ar".equals(Locale.getDefault().getLanguage()); }
@@ -129,22 +129,18 @@ public final class HorizonRecorder {
             int base = q >= 1080 ? 10_000_000 : q >= 720 ? 5_000_000 : 2_500_000;
             File dir = BlockCometRecorder.recordingsDirFor(act);
             File out = new File(dir, "BlockComet_Rust_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date()) + ".mp4");
-            sRecorder = new GameOnlyRecorder(null, w, h, fps, (int) (base * (fps / 30f)), true, CaptureService.projection(), dm.densityDpi, out, (file, err) -> {
-                GameOnlyRecorder finished = sRecorder;
+            sRecorder = new ProRecorder(act, CaptureService.projection(), w, h, fps, (int) (base * (fps / 30f)), p.getBoolean("mic", false), out, (file, err) -> {
                 sRecorder = null;
                 CaptureService.release(act);
                 setButtonVisible(true);
                 Toast.makeText(act, err == null
-                        ? t("Video saved: ", "تم حفظ الفيديو: ") + file.getName() + ". " + BlockCometRecorder.soundReport(finished, true)
+                        ? t("Video saved: ", "تم حفظ الفيديو: ") + file.getName()
                         : t("Recording error: ", "خطأ في التسجيل: ") + err, Toast.LENGTH_LONG).show();
             });
-            sRecorder.setMic(p.getBoolean("mic", false));
             CaptureService.setStopHandler(() -> MAIN.post(HorizonRecorder::stop));
             sRecorder.start();
             setButtonVisible(false);
-            Toast.makeText(act, sRecorder.hasAudio()
-                    ? t("Recording with game sound. Stop it from the notification", "يسجّل مع صوت اللعبة. أوقفه من الإشعار")
-                    : t("Recording without sound. Stop it from the notification", "يسجّل بدون صوت. أوقفه من الإشعار"), Toast.LENGTH_LONG).show();
+            Toast.makeText(act, t("Recording with game sound. Stop it from the notification", "يسجّل مع صوت اللعبة. أوقفه من الإشعار"), Toast.LENGTH_LONG).show();
         } catch (Exception e) {
             sRecorder = null;
             CaptureService.release(act);
@@ -154,7 +150,7 @@ public final class HorizonRecorder {
     }
 
     private static void stop() {
-        GameOnlyRecorder r = sRecorder;
+        ProRecorder r = sRecorder;
         if (r != null && r.isRunning()) r.stop();
     }
 

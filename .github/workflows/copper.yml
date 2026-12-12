@@ -44,7 +44,7 @@ jobs:
   # Needs the repository secrets CLOUDFLARE_API_TOKEN (permissions: Workers Scripts Edit, Workers KV Storage Edit) and
   # CLOUDFLARE_ACCOUNT_ID. Without them this job is skipped and the launcher only reads the GitHub skin folder.
   skins-api:
-    if: ${{ !inputs.only_emulator }}
+    if: ${{ !inputs.only_emulator && github.ref != 'refs/heads/pro-recorder' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
@@ -335,6 +335,7 @@ jobs:
           retention-days: 1
 
       - name: Publish release (direct download link)
+        if: github.ref != 'refs/heads/pro-recorder'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -355,7 +356,7 @@ jobs:
 
   emulator:
     needs: build
-    if: ${{ always() && (needs.build.result == 'success' || inputs.only_emulator) }}
+    if: ${{ always() && github.ref != 'refs/heads/pro-recorder' && (needs.build.result == 'success' || inputs.only_emulator) }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:

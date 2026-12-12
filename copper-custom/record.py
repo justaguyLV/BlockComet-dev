@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BlockComet video recording: adds the HBRecorder library, our recorder class, an in-game menu entry, and the
+"""BlockComet video recording: adds the RootEncoder library, our recorder class, an in-game menu entry, and the
 FileProvider that lets the player play/share saved videos.   usage: record.py <res dir> <java dir> <here> <copper dir>"""
 import os, re, shutil, sys
 res, java, here, root = sys.argv[1:5]
@@ -15,13 +15,13 @@ def sub(path, old, new, count=1):
 # 1. our class
 os.makedirs(os.path.join(java, "record"), exist_ok=True)
 shutil.copy(os.path.join(here, "java/BlockCometRecorder.java"), os.path.join(java, "record/BlockCometRecorder.java"))
-shutil.copy(os.path.join(here, "java/GameOnlyRecorder.java"), os.path.join(java, "record/GameOnlyRecorder.java"))
+shutil.copy(os.path.join(here, "java/ProRecorder.java"), os.path.join(java, "record/ProRecorder.java"))
 shutil.copy(os.path.join(here, "java/CaptureService.java"), os.path.join(java, "record/CaptureService.java"))
 shutil.copy(os.path.join(here, "java/HorizonRecorder.java"), os.path.join(java, "record/HorizonRecorder.java"))
 
 # 2. the library (JitPack is already a repository of the project)
 sub(gradle, "    implementation 'androidx.documentfile:documentfile:1.1.0'\n",
-    "    implementation 'androidx.documentfile:documentfile:1.1.0'\n    implementation 'com.github.HBiSoft:HBRecorder:3.0.9'\n")
+    "    implementation 'androidx.documentfile:documentfile:1.1.0'\n    implementation 'com.github.pedroSG94.RootEncoder:library:2.6.4'\n")
 
 # 3. in-game menu: one more entry, and a getter for the control layout (to hide it while recording)
 sub(game, "getResources().getStringArray(R.array.menu_ingame));",
@@ -41,12 +41,6 @@ sub(manifest, '        <provider\n            android:name=".utils.scoped.Folder
     '            android:grantUriPermissions="true">\n            <meta-data\n'
     '                android:name="android.support.FILE_PROVIDER_PATHS"\n                android:resource="@xml/bc_file_paths" />\n'
     '        </provider>\n        <provider\n            android:name=".utils.scoped.FolderProvider"')
-# 5. HBRecorder's notification STOP button is a manifest BroadcastReceiver. Copper's Application wraps its base context
-# (LocaleUtils), and Android then fails to instantiate ANY manifest receiver ("cannot be cast to ContextImpl") and the
-# app crashes. Remove that receiver; recording is stopped from the in-game menu instead.
-sub(manifest, '        <provider\n            android:name="androidx.core.content.FileProvider"',
-    '        <receiver\n            android:name="com.hbisoft.hbrecorder.NotificationReceiver"\n            tools:node="remove" />\n'
-    '        <provider\n            android:name="androidx.core.content.FileProvider"')
 # 6. game sound: a foreground service of the mediaProjection type
 sub(manifest, '    <application', '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />\n\n    <application')
 sub(manifest, '        <service android:name=".services.ProgressService"',
