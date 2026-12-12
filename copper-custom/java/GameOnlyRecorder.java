@@ -61,7 +61,12 @@ final class GameOnlyRecorder {
     private final android.media.projection.MediaProjection screen;
     private final int dpi;
     private android.hardware.display.VirtualDisplay display;
-    private AudioRecord audioRecord;
+    private AudioRecord audioRecord, micRecord;
+    private boolean mic;
+    private Runnable onSilent;
+    void setMic(boolean mic) { this.mic = mic; }
+    /** Runs once (main thread) if no game sound has been heard after a few seconds. */
+    void setOnSilent(Runnable r) { this.onSilent = r; }
     private MediaCodec audioCodec;
     private Thread audioThread;
     private int audioTrack = -1;
@@ -98,6 +103,16 @@ final class GameOnlyRecorder {
             fmt.setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC);
             fmt.setInteger(MediaFormat.KEY_BIT_RATE, 128000);
             fmt.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 16384);
+            if (mic) {
+                try {
+                    int mb = Math.max(AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT) * 2, 16384);
+                    micRecord = new AudioRecord(android.media.MediaRecorder.AudioSource.MIC, RATE, AudioFormat.CHANNEL_IN_MONO,
+                            AudioFormat.ENCODING_PCM_16BIT, mb);
+                    if (micRecord.getState() != AudioRecord.STATE_INITIALIZED) { micRecord.release(); micRecord = null; }
+                } catch (Exception e) {
+                    if (micRecord != null) { try { micRecord.release(); } catch (Exception ignored) { } micRecord = null; }
+                }
+            }
             audioCodec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC);
             audioCodec.configure(fmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
             audioCodec.start();
@@ -122,14 +137,35 @@ final class GameOnlyRecorder {
 
     private void audioLoop() {
         MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
-        byte[] pcm = new byte[8192];
+        byte[] pcm = new byte[8192], micPcm = new byte[4096];
         long frames = 0, offsetUs = -1;
-        boolean eos = false;
+        boolean eos = false, heard = false, warned = false;
+        if (micRecord != null) { try { micRecord.startRecording(); } catch (Exception e) { micRecord.release(); micRecord = null; } }
         try { audioRecord.startRecording(); } catch (Exception e) { audioOn = false; startMuxerIfReady(); return; }
         while (true) {
             if (!eos) {
                 int n = audioRecord.read(pcm, 0, pcm.length);
                 if (n > 0) {
+                    if (!heard) {
+                        for (int i = 0; i + 1 < n; i += 2) {
+                            if (pcm[i] != 0 || (pcm[i + 1] != 0 && pcm[i + 1] != -1)) { heard = true; break; }
+                        }
+                    }
+                    if (micRecord != null) {
+                        int m = micRecord.read(micPcm, 0, Math.min(n / 2, micPcm.length), AudioRecord.READ_NON_BLOCKING);
+                        // the microphone is mono: add each sample to the left and the right game channel
+                        for (int i = 0; i + 1 < m; i += 2) {
+                            int sample = (short) ((micPcm[i] & 0xff) | (micPcm[i + 1] << 8));
+                            for (int ch = 0; ch < 2; ch++) {
+                                int at = i * 2 + ch * 2;
+                                int mixed = (short) ((pcm[at] & 0xff) | (pcm[at + 1] << 8)) + sample;
+                                mixed = Math.max(-32768, Math.min(32767, mixed));
+                                pcm[at] = (byte) mixed;
+                                pcm[at + 1] = (byte) (mixed >> 8);
+                            }
+                        }
+                    }
+                    if (!heard && !warned && onSilent != null && frames > RATE * 6L) { warned = true; main.post(onSilent); }
                     if (offsetUs < 0) offsetUs = Math.max(0, (System.nanoTime() - startNs) / 1000);
                     int in = audioCodec.dequeueInputBuffer(10_000);
                     if (in >= 0) {
@@ -170,6 +206,7 @@ final class GameOnlyRecorder {
             }
         }
         try { audioRecord.stop(); } catch (Exception ignored) { }
+        if (micRecord != null) { try { micRecord.stop(); micRecord.release(); } catch (Exception ignored) { } }
     }
 
     void start() throws IOException {

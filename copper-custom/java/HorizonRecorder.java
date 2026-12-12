@@ -137,6 +137,7 @@ public final class HorizonRecorder {
                         ? t("Video saved: ", "تم حفظ الفيديو: ") + file.getName()
                         : t("Recording error: ", "خطأ في التسجيل: ") + err, Toast.LENGTH_LONG).show();
             });
+            sRecorder.setMic(p.getBoolean("mic", false));
             CaptureService.setStopHandler(() -> MAIN.post(HorizonRecorder::stop));
             sRecorder.start();
             setButtonVisible(false);
