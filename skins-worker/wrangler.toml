@@ -15,3 +15,12 @@ class_name = "ChatRoom"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["ChatRoom"]
+
+# Visitor log of the public download page (SQLite-backed Durable Object, free plan)
+[[durable_objects.bindings]]
+name = "VISITS"
+class_name = "VisitLog"
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["VisitLog"]

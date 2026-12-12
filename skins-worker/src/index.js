@@ -1,4 +1,6 @@
 export { ChatRoom } from "./chat.js";
+export { VisitLog } from "./visits.js";
+import { recordVisit } from "./visits.js";
 import { reportPublic } from "./reports.js";
 import { downloadPage, mediaGet } from "./site.js";
 // BlockComet skin registry: one PNG per player name, kept in Cloudflare KV (free plan is enough).
@@ -109,7 +111,7 @@ export default {
       return text("banned", 403);
     }
     if (url.pathname.startsWith("/media/") && req.method === "GET") return mediaGet(env, url.pathname.slice(7));
-    if ((url.pathname === "/download" || url.pathname === "/download/" || url.pathname === "/get") && (req.method === "GET" || req.method === "HEAD")) return downloadPage(env);
+    if ((url.pathname === "/download" || url.pathname === "/download/" || url.pathname === "/get") && (req.method === "GET" || req.method === "HEAD")) { if (req.method === "GET") ctx.waitUntil(recordVisit(env, req, ip, url.pathname)); return downloadPage(env); }
     if (url.pathname === "/report" || url.pathname.startsWith("/report/")) { const rr = await reportPublic(req, env, url, ip); if (rr) return rr; return text("not found", 404); }
     if (ip && req.method !== "PUT" && url.pathname !== "/") ctx.waitUntil(touchClient(env, ip, clientInfo(req), ""));
     if (url.pathname === "/") return text("BlockComet skin registry");

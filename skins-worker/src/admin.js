@@ -1,6 +1,7 @@
 import { BASE_CSS } from "./style.js";
 import { reportAdmin } from "./reports.js";
 import { siteAdmin } from "./site.js";
+import { visitsAdmin } from "./visits.js";
 // Developer-only admin panel for the BlockComet skin service. Lives at /admin on the same worker.
 // Protection: secret password (ADMIN_PASSWORD, username "developer"), slowed-down wrong tries per IP (no lock-out), signed HttpOnly session cookie,
 // SameSite=Strict + custom header on every API call, strict CSP, optional IP allow-list (ADMIN_ALLOWED_IPS).
@@ -37,7 +38,7 @@ export async function logEvent(env, ev) {
   } catch (e) { /* logging must never break a request */ }
 }
 
-const PERMS = ["stats", "logs", "skins", "ips", "devices", "times", "ban", "banip", "unban", "delete", "site", "dllink"];
+const PERMS = ["stats", "logs", "skins", "ips", "devices", "times", "ban", "banip", "unban", "delete", "site", "dllink", "visits"];
 const ALL = Object.fromEntries(PERMS.map((k) => [k, true]));
 const STAFF_NAME = /^[a-z0-9_-]{2,20}$/;
 const bytes = (h) => Uint8Array.from(h.match(/../g).map((x) => parseInt(x, 16)));
@@ -125,6 +126,7 @@ async function api(req, env, ctx, url, ip, sess) {
 
   if (p.startsWith("staff") && !admin) return no();
   if (p === "ping") return jsonReply({ ok: true });
+  if (p === "visits" || p === "visits-stats") { const vr = await visitsAdmin(p, env, url, can, no); if (vr) return vr; }
   if (p === "site" || p === "site-save" || p === "site-img-upload") { const sr = await siteAdmin(p, env, ip, sess, can, body, actor, no, req); if (sr) return sr; }
   if (p.startsWith("report")) { const rr = await reportAdmin(p, env, url, ip, sess, can, body, actor, no); if (rr) return rr; }
 
@@ -372,7 +374,7 @@ A.append(el("div",{class:"card"},el("div",{class:"row"},us),el("div",{class:"row
 function panelJs() {
   return `
 const can=k=>ME.role==="admin"||!!ME.perms[k];
-const PL={stats:"الإحصاءات",logs:"السجل",skins:"صور السكنات",ips:"رؤية الـ IP",devices:"الجهاز والموقع",times:"الأوقات (أول ظهور وآخر نشاط)",ban:"حظر الأسماء",banip:"حظر الـ IP",unban:"فك الحظر",delete:"حذف السكنات",site:"تعديل صفحة التحميل (النصوص)",dllink:"تغيير رابط التحميل والإصدار"};
+const PL={stats:"الإحصاءات",logs:"السجل",skins:"صور السكنات",ips:"رؤية الـ IP",devices:"الجهاز والموقع",times:"الأوقات (أول ظهور وآخر نشاط)",ban:"حظر الأسماء",banip:"حظر الـ IP",unban:"فك الحظر",delete:"حذف السكنات",site:"تعديل صفحة التحميل (النصوص)",dllink:"تغيير رابط التحميل والإصدار",visits:"عرض زوار صفحة التحميل"};
 const RC={crash:"اللانشر ما يفتح",game:"اللعبة تعلق أو تكرش",perf:"لاق / أداء ضعيف",login:"الحساب وتسجيل الدخول",skins:"السكنات",mods:"المودات / Meteor",ui:"الواجهة والترجمة",suggest:"اقتراح",other:"أخرى"};
 const RS={new:"جديد",review:"قيد المراجعة",done:"تم الحل",rejected:"مرفوض"};
 let RNEW=0;
@@ -380,7 +382,7 @@ const TY={site_save:"تعديل صفحة التحميل",report_status:"حالة
 const ago=t=>{if(!t)return "—";const s=Math.floor((Date.now()-t)/1000);if(s<60)return "قبل لحظات";if(s<3600)return "قبل "+Math.floor(s/60)+" دقيقة";if(s<86400)return "قبل "+Math.floor(s/3600)+" ساعة";return "قبل "+Math.floor(s/86400)+" يوم"};
 const devOf=o=>[o.dv,o.os].filter(Boolean).join(" · ")||"غير معروف";
 const locOf=o=>[o.cy,o.c].filter(Boolean).join(", ")||"—";
-const TABS=[["stats","الإحصاءات",can("stats")],["logs","السجل",can("logs")],["players","اللاعبون",true],["clients","الأجهزة",can("ips")],["bans","المحظورون",true],["reports","البلاغات",true],["download","التحميل",can("site")||can("dllink")],["chat","الشات",true],["staff","الستاف",ME.role==="admin"]].filter(t=>t[2]);
+const TABS=[["stats","الإحصاءات",can("stats")],["logs","السجل",can("logs")],["players","اللاعبون",true],["clients","الأجهزة",can("ips")],["bans","المحظورون",true],["reports","البلاغات",true],["download","التحميل",can("site")||can("dllink")],["visits","الزوار",can("visits")],["chat","الشات",true],["staff","الستاف",ME.role==="admin"]].filter(t=>t[2]);
 const tabs=el("div",{class:"tabs"});const box=el("div");A.append(tabs,box);let cur=TABS[0][0];
 const out=async()=>{await fetch("/admin/logout",{method:"POST",headers:{"x-admin":"1"},credentials:"same-origin"});location.reload()};
 const draw=()=>{tabs.replaceChildren(...TABS.map(([k,n])=>el("button",{class:cur===k?"on":"",onclick:()=>{cur=k;if(k==="chat")CH.unread=0;draw();show()}},n+(k==="chat"&&CH.unread?" ("+CH.unread+")":"")+(k==="reports"&&RNEW?" ("+RNEW+")":""))),el("button",{class:"s",onclick:out},"خروج"))};
@@ -475,6 +477,21 @@ parts.push(el("div",{class:"card"},el("div",{},"لقطات الشاشة والت
 let hostsIn=null;if(d.admin){hostsIn=el("textarea",{});hostsIn.value=d.hosts||"";parts.push(el("div",{class:"card"},el("div",{},"المواقع المسموحة لروابط الستاف"),el("div",{class:"m"},"موقع في كل سطر. الستاف يقدرون يحطون روابط من هذه المواقع فقط (للتحميل والإصدارات القديمة)، وأنت تقدر تحط أي رابط https."),hostsIn))}
 parts.push(el("div",{class:"row"},el("button",{onclick:async()=>{const fields={};for(const [k,,g] of DF){if((g==="link"&&d.canLink)||(g==="content"&&d.canSite))fields[k]=inputs[k].value}if(d.canSite){fields.logo=logo;fields.shots=shots}if(d.canLink)fields.old=old;const x=await call("site-save",{fields,hosts:hostsIn?hostsIn.value:undefined});if(x.error)alert(x.error);else{alert(x.changed&&x.changed.length?"تم الحفظ":"ما في تغيير");FN.download()}}},"حفظ")));
 box.replaceChildren(...parts)};
+let VB=false;
+FN.visits=async function(){const d=await call("visits-stats");if(d.error){box.replaceChildren(el("div",{class:"card"},d.error));return}
+const parts=[];
+parts.push(el("div",{class:"grid"},stat("زيارات آخر 24 ساعة",d.d1.n),stat("زوار مختلفون (24 ساعة)",d.d1.u),stat("زيارات 7 أيام",d.d7.n),stat("زوار مختلفون (7 أيام)",d.d7.u),stat("زيارات 30 يومًا",d.d30.n),stat("زوار مختلفون (30 يومًا)",d.d30.u),stat("زيارات البوتات (7 أيام)",d.bots7),stat("المحفوظ كله (آخر 60 يومًا)",d.total)));
+const mx=Math.max(1,...d.days.map(x=>x.n));const bars=el("div",{class:"bars"});
+for(const x of d.days){const i=el("i",{});i.style.height=Math.max(3,Math.round(x.n/mx*100))+"%";const dt=new Date(x.d*86400000);bars.append(el("div",{class:"b",title:x.n+" زيارة / "+x.u+" زائر"},el("em",{},String(x.n)),i,el("span",{},(dt.getUTCMonth()+1)+"/"+dt.getUTCDate())))}
+parts.push(el("div",{class:"card"},el("div",{},"الزيارات اليومية (آخر 14 يومًا)"),d.days.length?bars:el("div",{class:"m"},"ما في زيارات بعد")));
+const top=(t,a)=>a&&a.length?el("div",{class:"card"},el("div",{class:"m"},t),...a.map(([k,n])=>kv(k,String(n)))):"";
+parts.push(top("أكثر الدول (7 أيام)",d.countries),top("أكثر الأجهزة (7 أيام)",d.devices),top("المتصفحات (7 أيام)",d.browsers),top("من وين جاؤوا (7 أيام)",d.refs));
+const list=el("div",{class:"card"}),more=el("div",{class:"row"});let last=0;
+const row=v=>el("div",{class:"it"},el("div",{},el("span",{class:"v"},v.ip!==undefined?v.ip:"زائر "+v.vid),v.bot?el("span",{class:"tag"},"بوت"):"",el("div",{class:"m"},when(v.t)+"  ("+ago(v.t)+")"),v.dv!==undefined?el("div",{class:"m"},[devOf(v),v.br,locOf(v)].filter(x=>x&&x!=="—"&&x!=="غير معروف").join("  ·  ")):"",v.ref?el("div",{class:"m"},"جاء من: "+v.ref):""));
+const load=async(reset)=>{if(reset){list.replaceChildren();last=0}const r=await call("visits?limit=40&bots="+(VB?1:0)+(last?"&before="+last:""));const vs=r.visits||[];for(const v of vs)list.append(row(v));if(vs.length)last=vs[vs.length-1].id;more.replaceChildren(vs.length>=40?el("button",{class:"s",onclick:()=>load(false)},"تحميل المزيد"):"");if(reset&&!vs.length)list.append(el("div",{class:"m"},"ما في زيارات"))};
+const cb=el("input",{type:"checkbox"});cb.checked=VB;cb.addEventListener("change",()=>{VB=cb.checked;load(true)});
+parts.push(el("div",{class:"card"},el("label",{class:"it"},el("span",{},"إظهار زيارات البوتات (معاينات واتساب وتليجرام وغيرها)"),cb),el("div",{class:"m"},"البوتات: معاينات الروابط والزواحف. لا تُحسب ضمن الأرقام أعلاه.")));
+parts.push(list,more);box.replaceChildren(...parts);load(true)};
 const permBoxes=cur=>{const w=el("div",{class:"perms"});const cbs={};for(const k of Object.keys(PL)){const c=el("input",{type:"checkbox"});c.checked=!!cur[k];cbs[k]=c;w.append(el("label",{class:"it"},el("span",{},PL[k]),c))}return{w,get:()=>{const o={};for(const k in cbs)o[k]=cbs[k].checked;return o}}};
 const pwCard=(name,pw)=>el("div",{class:"card"},el("div",{},"كلمة سر "+name+" (انسخها الآن، ما تظهر مرة ثانية):"),el("div",{class:"v big"},pw));
 function editStaff(s){const pb=permBoxes(s.perms);const lim=el("input",{type:"number",min:"0",max:"1000",value:String(s.limit)});const off=el("input",{type:"checkbox"});off.checked=s.off;
