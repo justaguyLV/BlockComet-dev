@@ -30,7 +30,7 @@ final class ProRecorder {
                 File file, Callback callback) {
         this.file = file;
         this.callback = callback;
-        AudioSource audio = mic ? new MixAudioSource(projection) : new InternalAudioSource(projection);
+        AudioSource audio = mic ? new MixAudioSource(projection, null, 0) : new InternalAudioSource(projection, null);
         stream = new GenericStream(c.getApplicationContext(), new ConnectChecker() {
             @Override public void onConnectionStarted(String url) { }
             @Override public void onConnectionSuccess() { }
