@@ -17,6 +17,7 @@ os.makedirs(os.path.join(java, "record"), exist_ok=True)
 shutil.copy(os.path.join(here, "java/BlockCometRecorder.java"), os.path.join(java, "record/BlockCometRecorder.java"))
 shutil.copy(os.path.join(here, "java/GameOnlyRecorder.java"), os.path.join(java, "record/GameOnlyRecorder.java"))
 shutil.copy(os.path.join(here, "java/CaptureService.java"), os.path.join(java, "record/CaptureService.java"))
+shutil.copy(os.path.join(here, "java/CaptureServiceMain.java"), os.path.join(java, "record/CaptureServiceMain.java"))
 shutil.copy(os.path.join(here, "java/HorizonRecorder.java"), os.path.join(java, "record/HorizonRecorder.java"))
 
 # 2. the library (JitPack is already a repository of the project)
@@ -51,5 +52,7 @@ sub(manifest, '        <provider\n            android:name="androidx.core.conten
 sub(manifest, '    <application', '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />\n\n    <application')
 sub(manifest, '        <service android:name=".services.ProgressService"',
     '        <service android:name="git.artdeell.mojo.record.CaptureService" android:exported="false"\n'
+    '            android:process=":game" android:foregroundServiceType="mediaProjection" />\n'
+    '        <service android:name="git.artdeell.mojo.record.CaptureServiceMain" android:exported="false"\n'
     '            android:foregroundServiceType="mediaProjection" />\n        <service android:name=".services.ProgressService"')
 print("recording added")

@@ -31,10 +31,16 @@ public final class CaptureService extends Service {
     /** The permission for the running capture, or null. */
     static MediaProjection projection() { return sProjection; }
 
+    /** The service class that lives in the caller's process: the game runs in ":game", the rest in the main process. */
+    private static Class<?> serviceFor(Context c) {
+        String process = Build.VERSION.SDK_INT >= 28 ? android.app.Application.getProcessName() : null;
+        return process != null && process.endsWith(":game") ? CaptureService.class : CaptureServiceMain.class;
+    }
+
     /** Starts the service with the result of the system capture dialog; onReady runs on the main thread. */
     static void start(Context c, int resultCode, Intent data, Runnable onReady) {
         sReady = onReady;
-        Intent i = new Intent(c, CaptureService.class).putExtra(EXTRA_CODE, resultCode).putExtra(EXTRA_DATA, data);
+        Intent i = new Intent(c, serviceFor(c)).putExtra(EXTRA_CODE, resultCode).putExtra(EXTRA_DATA, data);
         if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
     }
 
@@ -46,34 +52,39 @@ public final class CaptureService extends Service {
         if (p != null) {
             try { p.stop(); } catch (Exception ignored) { }
         }
-        c.stopService(new Intent(c, CaptureService.class));
+        c.stopService(new Intent(c, serviceFor(c)));
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        return handle(this, intent);
+    }
+
+    /** Shared by both service classes. */
+    static int handle(Service service, Intent intent) {
         if (intent != null && ACTION_STOP.equals(intent.getAction())) {
             Runnable stop = sStop;
             if (stop != null) stop.run();
-            return START_NOT_STICKY;
+            return Service.START_NOT_STICKY;
         }
-        if (intent == null || !intent.hasExtra(EXTRA_DATA)) { stopSelf(); return START_NOT_STICKY; }
-        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (intent == null || !intent.hasExtra(EXTRA_DATA)) { service.stopSelf(); return Service.START_NOT_STICKY; }
+        NotificationManager nm = (NotificationManager) service.getSystemService(Context.NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= 26) {
             nm.createNotificationChannel(new NotificationChannel(CHANNEL, "BlockComet recording", NotificationManager.IMPORTANCE_LOW));
         }
-        Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CHANNEL) : new Notification.Builder(this);
+        Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(service, CHANNEL) : new Notification.Builder(service);
         b.setSmallIcon(android.R.drawable.ic_menu_camera).setContentTitle("BlockComet")
                 .setContentText("Recording the game").setOngoing(true);
         if (Build.VERSION.SDK_INT >= 23) {
-            android.app.PendingIntent stopIntent = android.app.PendingIntent.getService(this, 1,
-                    new Intent(this, CaptureService.class).setAction(ACTION_STOP), android.app.PendingIntent.FLAG_IMMUTABLE);
-            b.addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, android.R.drawable.ic_media_pause),
+            android.app.PendingIntent stopIntent = android.app.PendingIntent.getService(service, 1,
+                    new Intent(service, service.getClass()).setAction(ACTION_STOP), android.app.PendingIntent.FLAG_IMMUTABLE);
+            b.addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(service, android.R.drawable.ic_media_pause),
                     "Stop", stopIntent).build());
         }
         Notification n = b.build();
-        if (Build.VERSION.SDK_INT >= 29) startForeground(4210, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
-        else startForeground(4210, n);
+        if (Build.VERSION.SDK_INT >= 29) service.startForeground(4210, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION);
+        else service.startForeground(4210, n);
         try {
-            MediaProjectionManager mpm = (MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE);
+            MediaProjectionManager mpm = (MediaProjectionManager) service.getSystemService(Context.MEDIA_PROJECTION_SERVICE);
             MediaProjection p = mpm.getMediaProjection(intent.getIntExtra(EXTRA_CODE, 0), (Intent) intent.getParcelableExtra(EXTRA_DATA));
             p.registerCallback(new MediaProjection.Callback() {
                 @Override public void onStop() { sProjection = null; }
@@ -85,7 +96,7 @@ public final class CaptureService extends Service {
         Runnable ready = sReady;
         sReady = null;
         if (ready != null) new Handler(Looper.getMainLooper()).post(ready);
-        return START_NOT_STICKY;
+        return Service.START_NOT_STICKY;
     }
 
     @Override public IBinder onBind(Intent intent) { return null; }
