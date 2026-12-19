@@ -6,6 +6,7 @@ const KEY = "site:download";
 const GROUP = { // which permission may change a field: "link" = dllink, "content" = site
   url: "link", version: "link", date: "link", size: "link", btn: "link",
   logo: "content", shots: "content", oldintro: "content", old: "link",
+  theme: "content",
   name: "content", tagline: "content", platform: "content", notice: "content", about: "content", features: "content", notes: "content", steps: "content", faq: "content", footer: "content",
 };
 const MAXLEN = { url: 600, version: 30, date: 40, size: 30, btn: 40, name: 40, tagline: 200, platform: 80, notice: 300, oldintro: 300, about: 3000, features: 3000, notes: 6000, steps: 1500, faq: 4000, footer: 200 };
@@ -19,7 +20,7 @@ const DEFAULTS = {
   about: "BlockComet لانشر لتشغيل Minecraft: Java Edition على الأندرويد، مبني على Copper Launcher ومرخّص LGPL-3.0.\n\nتقدر تلعب بحساب محلي بالاسم فقط، أو بحساب Microsoft. ماينكرافت نفسها غير مضمّنة في ملف اللانشر، واللانشر غير تابع لـ Mojang أو Microsoft.",
   features: "[bolt] إصدارات جاهزة — عند أول تشغيل يجهّز لك إصدارات Meteor لـ 1.20.1 و1.20.2 و1.20.4 و1.20.6 و1.21.1 وأحدث ما توفّر، مع Fabric وFabric API\n[user] حساب محلي — اكتب اسمك والعب بدون تسجيل دخول Microsoft، أو ادخل بحساب Microsoft إذا تحب\n[skin] محرر السكنات — اختر سكنًا من المكتبة بضغطة واحدة، وشاركه ليراه لاعبو BlockComet الآخرون\n[palette] Color Studio — عشرة ألوان بقيم hex/RGB وست قوالب جاهزة ومعاينة مباشرة (الألوان الدقيقة تحتاج Android 11 أو أحدث)\n[font] خطوط وخلفيات — 20 خطًا جاهزًا واستيراد أي خط TTF/OTF، وخلفية صورة أو GIF أو فيديو\n[share] شارك مظهرك — صدّر ألوانك وخطك ولغتك وخلفيتك في ملف واحد ويستورده صديقك\n[package] تصفّح المحتوى — ثبّت المودات والعوالم (منها عوالم CurseForge) من داخل اللانشر\n[video] تسجيل الفيديو — سجّل لعبك من داخل اللعبة وشاهد تسجيلاتك في «My videos»\n[globe] 46 لغة — وواجهة عربية كاملة من اليمين لليسار بخط Tajawal",
   notes: "",
-  logo: "", shots: [], old: [],
+  logo: "", shots: [], old: [], theme: {},
   oldintro: "جوالك ضعيف أو الإصدار الأحدث ما اشتغل معك؟ جرّب إصدارًا أقدم وأخف من القائمة.",
   steps: "حمّل ملف APK من زر التحميل\nافتح الملف، وإذا طلب النظام فعّل «التثبيت من هذا المصدر»\nثبّت اللانشر وافتحه، ثم اختر «حساب محلي» واكتب اسمك، أو سجّل دخولك بحساب Microsoft\nاختر إصدارًا من الشريط السفلي واضغط Play",
   faq: "هل اللانشر مجاني؟\nنعم، برنامج حر مرخّص LGPL-3.0.\n\nهل لازم حساب Microsoft؟\nلا، تقدر تدخل بحساب محلي وتكتب اسمك وتلعب. حساب Microsoft يفيدك مع السيرفرات الأونلاين اللي تتحقق من الحساب.\n\nهل يشتغل على جوالي؟\nيحتاج Android 6.0 أو أحدث. جُرّب على محاكي Android 11 ولم يُختبر على أجهزة كثيرة، فإذا واجهتك مشكلة بلّغ عنها مع نوع جهازك.\n\nكيف أغيّر شكل اللانشر؟\nمن الإعدادات ثم مظهر اللانشر: Color Studio والخطوط والخلفية.\n\nما هو Meteor Client؟\nعميل مفتوح المصدر للاعبين، وبعض السيرفرات تمنعه. استخدامه على مسؤوليتك والتزم بقوانين كل سيرفر.\n\nكيف أبلّغ عن مشكلة؟\nاضغط «بلّغ عن مشكلة» أسفل الصفحة واختر القسم وأرفق صورة إذا تحب.",
@@ -53,6 +54,20 @@ function oldHtml(old, intro) {
   const rows = (Array.isArray(old) ? old : []).filter((o) => o && o.v);
   if (!rows.length) return "";
   return '<section class="sec" id="old"><h2>إصدارات قديمة</h2>' + (intro ? "<p>" + esc(intro) + "</p>" : "") + '<div class="ol">' + rows.map((o) => { const u = safeUrl(o.url); return '<div class="or"><div class="oi"><b>' + esc(o.v) + "</b>" + ([o.date, o.size].filter(Boolean).length ? '<div class="m2">' + [o.date, o.size].filter(Boolean).map(esc).join(" · ") + "</div>" : "") + (o.note ? '<span class="chip sm">' + esc(o.note) + "</span>" : "") + "</div>" + (u ? '<a class="btn dl" href="' + esc(u) + '" rel="noopener noreferrer nofollow">تحميل</a>' : "") + "</div>"; }).join("") + "</div></section>";
+}
+
+// ---- page colours ----
+const THEME_KEYS = ["cy", "vio", "pink", "void", "bg1", "card", "ink", "mut"];
+const DEFAULT_THEME = { cy: "#5ee7ff", vio: "#8b5cf6", pink: "#ff4fa3", void: "#07060f", bg1: "#0c0922", card: "#161230", ink: "#ecebff", mut: "#9a98c0" };
+const HEX = /^#[0-9a-f]{6}$/i;
+const lum = (h) => { const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4))); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+function normTheme(t) { const o = {}; for (const k of THEME_KEYS) { const v = t && typeof t[k] === "string" ? t[k].toLowerCase() : ""; o[k] = HEX.test(v) ? v : DEFAULT_THEME[k]; } return o; }
+function themeCss(t0) {
+  const t = normTheme(t0);
+  const stops = [t.cy, t.vio, t.pink], worst = (c) => Math.min(...stops.map((x) => contrast(x, c)));
+  const on = worst("#0b0820") >= worst("#ffffff") ? "#0b0820" : "#ffffff"; // text colour that stays readable over every colour of the button gradient
+  return ":root{" + THEME_KEYS.map((k) => "--" + k + ":" + t[k]).join(";") + ";--on:" + on + ";--line:color-mix(in srgb,var(--vio) 22%,transparent);color-scheme:" + (lum(t.void) > 0.5 ? "light" : "dark") + "}\n";
 }
 
 const lines = (s) => norm(s).split("\n").map((x) => x.trim()).filter(Boolean);
@@ -107,65 +122,66 @@ a{color:inherit;text-decoration:none}
 body{padding-bottom:104px}
 .wrap{max-width:860px;margin:0 auto}
 .hero{text-align:center;padding:34px 6px 8px;position:relative}
-.hero .logo{width:112px;height:112px;filter:drop-shadow(0 0 28px rgba(94,231,255,.55));animation:float 6s ease-in-out infinite}
+.hero .logo{width:112px;height:112px;filter:drop-shadow(0 0 28px color-mix(in srgb,var(--cy) 55%,transparent));animation:float 6s ease-in-out infinite}
 @keyframes float{50%{transform:translateY(-8px)}}
-.hname{margin:14px 0 6px;font-size:clamp(30px,8vw,52px);line-height:1.15;font-weight:900;letter-spacing:-.5px;background:linear-gradient(120deg,#fff 20%,#bfe9ff 55%,#c9b6ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hname{margin:14px 0 6px;font-size:clamp(30px,8vw,52px);line-height:1.15;font-weight:900;letter-spacing:-.5px;background:linear-gradient(120deg,var(--ink) 20%,color-mix(in srgb,var(--cy) 30%,var(--ink)) 55%,color-mix(in srgb,var(--vio) 40%,var(--ink)));-webkit-background-clip:text;background-clip:text;color:transparent}
 .tagl{margin:0 auto 18px;max-width:560px;color:var(--mut);font-size:16.5px;line-height:1.8}
 .chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:22px}
-.chip{padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.05);font-size:13.5px;color:#d9d6ff;backdrop-filter:blur(8px)}
+.chip{padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:color-mix(in srgb,var(--ink) 5%,transparent);font-size:13.5px;color:color-mix(in srgb,var(--ink) 85%,var(--mut));backdrop-filter:blur(8px)}
 .chip b{color:var(--cy)}
-.notice{max-width:600px;margin:0 auto 20px;padding:12px 16px;border-radius:14px;border:1px solid rgba(255,79,163,.4);background:rgba(255,79,163,.1);color:#ffc2dc}
-.cta{display:inline-flex;align-items:center;justify-content:center;gap:12px;font-weight:800;font-size:19px;padding:17px 34px;border-radius:999px;color:#0b0820;background:linear-gradient(135deg,var(--cy),var(--vio) 62%,var(--pink));box-shadow:inset 0 0 0 1px rgba(255,255,255,.25),0 18px 50px -14px rgba(139,92,246,.95),0 0 70px -14px rgba(94,231,255,.7);transition:transform .15s,filter .15s;animation:glow 3.2s ease-in-out infinite alternate}
+.notice{max-width:600px;margin:0 auto 20px;padding:12px 16px;border-radius:14px;border:1px solid color-mix(in srgb,var(--pink) 40%,transparent);background:color-mix(in srgb,var(--pink) 10%,transparent);color:color-mix(in srgb,var(--pink) 45%,var(--ink))}
+.cta{display:inline-flex;align-items:center;justify-content:center;gap:12px;font-weight:800;font-size:19px;padding:17px 34px;border-radius:999px;color:var(--on);background:linear-gradient(135deg,var(--cy),var(--vio) 62%,var(--pink));box-shadow:inset 0 0 0 1px rgba(255,255,255,.25),0 18px 50px -14px color-mix(in srgb,var(--vio) 95%,transparent),0 0 70px -14px color-mix(in srgb,var(--cy) 70%,transparent);transition:transform .15s,filter .15s;animation:glow 3.2s ease-in-out infinite alternate}
 .cta:hover{transform:translateY(-2px) scale(1.03);filter:brightness(1.1)}
 .cta:active{transform:scale(.98)}
 .cta:focus-visible{outline:3px solid #fff;outline-offset:3px}
-.cta.off{background:rgba(255,255,255,.08);color:var(--mut);box-shadow:none;animation:none;cursor:default}
-@keyframes glow{to{box-shadow:inset 0 0 0 1px rgba(255,255,255,.25),0 22px 60px -12px rgba(255,79,163,.7),0 0 90px -10px rgba(139,92,246,.8)}}
+.cta.off{background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--mut);box-shadow:none;animation:none;cursor:default}
+@keyframes glow{to{box-shadow:inset 0 0 0 1px rgba(255,255,255,.25),0 22px 60px -12px color-mix(in srgb,var(--pink) 70%,transparent),0 0 90px -10px color-mix(in srgb,var(--vio) 80%,transparent)}}
 .sub{margin:14px 0 0;color:var(--mut);font-size:13.5px}
 .sec{margin-top:34px;animation:rise .7s both}
 .sec:nth-of-type(2){animation-delay:.08s}.sec:nth-of-type(3){animation-delay:.16s}.sec:nth-of-type(4){animation-delay:.24s}
 @keyframes rise{from{opacity:0;transform:translateY(16px)}}
 .sec>h2{margin:0 0 14px;font-size:22px;font-weight:800;display:flex;align-items:center;gap:10px}
 .sec>h2::before{content:"";width:6px;height:24px;border-radius:4px;background:linear-gradient(180deg,var(--cy),var(--vio))}
-.sec p{margin:0 0 10px;line-height:1.9;color:#d8d5f5}
+.sec p{margin:0 0 10px;line-height:1.9;color:color-mix(in srgb,var(--ink) 90%,var(--void))}
 .fg{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px}
 .fc{display:flex;gap:12px;align-items:flex-start;padding:14px;border-radius:16px;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(12px);transition:transform .2s,border-color .2s}
-.fc:hover{transform:translateY(-3px);border-color:rgba(94,231,255,.4)}
-.fc .ic{flex:none;width:44px;height:44px;border-radius:13px;display:grid;place-items:center;color:var(--cy);background:linear-gradient(135deg,rgba(94,231,255,.2),rgba(139,92,246,.3));border:1px solid rgba(139,92,246,.4)}
+.fc:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--cy) 40%,transparent)}
+.fc .ic{flex:none;width:44px;height:44px;border-radius:13px;display:grid;place-items:center;color:var(--cy);background:linear-gradient(135deg,color-mix(in srgb,var(--cy) 20%,transparent),color-mix(in srgb,var(--vio) 30%,transparent));border:1px solid color-mix(in srgb,var(--vio) 40%,transparent)}
 .fc b{display:block;margin-bottom:2px}.fc p{margin:0;font-size:14px;line-height:1.7;color:var(--mut)}
 .tl{border-inline-start:2px solid var(--line);padding-inline-start:18px;margin-inline-start:6px}
 .tl h3{position:relative;margin:18px 0 8px;font-size:17px;color:var(--cy)}
 .tl h3::before{content:"";position:absolute;inset-inline-start:-26px;top:7px;width:14px;height:14px;border-radius:50%;background:var(--vio);box-shadow:0 0 14px var(--vio)}
-.tl h3:first-child{margin-top:0}.tl ul{margin:0 0 8px;padding-inline-start:20px;line-height:1.95;color:#d8d5f5}
+.tl h3:first-child{margin-top:0}.tl ul{margin:0 0 8px;padding-inline-start:20px;line-height:1.95;color:color-mix(in srgb,var(--ink) 90%,var(--void))}
 ol.st{list-style:none;counter-reset:s;margin:0;padding:0;display:grid;gap:10px}
 ol.st li{counter-increment:s;display:flex;gap:14px;align-items:center;padding:12px 14px;border-radius:16px;border:1px solid var(--line);background:var(--glass)}
-ol.st li::before{content:counter(s);flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#0b0820;background:linear-gradient(135deg,var(--cy),var(--vio))}
+ol.st li::before{content:counter(s);flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:var(--on);background:linear-gradient(135deg,var(--cy),var(--vio))}
 details{border:1px solid var(--line);border-radius:16px;background:var(--glass);margin-bottom:10px;overflow:hidden}
 summary{cursor:pointer;padding:14px 16px;font-weight:700;list-style:none;display:flex;justify-content:space-between;gap:10px}
 summary::-webkit-details-marker{display:none}
 summary::after{content:"+";color:var(--cy);font-size:22px;line-height:1;transition:transform .2s}
 details[open] summary::after{transform:rotate(45deg)}
 details>div{padding:0 16px 8px}
-.logoimg{width:116px;height:116px;object-fit:contain;border-radius:28px;filter:drop-shadow(0 0 28px rgba(94,231,255,.5));animation:float 6s ease-in-out infinite}
+.logoimg{width:116px;height:116px;object-fit:contain;border-radius:28px;filter:drop-shadow(0 0 28px color-mix(in srgb,var(--cy) 50%,transparent));animation:float 6s ease-in-out infinite}
 .gal{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 14px;scrollbar-width:thin}
 .gal figure{flex:none;margin:0;scroll-snap-align:center;max-width:82vw}
-.gal img{display:block;height:340px;width:auto;max-width:82vw;object-fit:cover;border-radius:18px;border:1px solid var(--line);box-shadow:0 18px 44px -20px rgba(0,0,0,.9),0 0 36px -14px rgba(139,92,246,.7);background:#120f30}
+.gal img{display:block;height:340px;width:auto;max-width:82vw;object-fit:cover;border-radius:18px;border:1px solid var(--line);box-shadow:0 18px 44px -20px rgba(0,0,0,.9),0 0 36px -14px color-mix(in srgb,var(--vio) 70%,transparent);background:var(--card)}
 .gal figcaption{margin-top:8px;font-size:13.5px;color:var(--mut);display:flex;gap:8px;align-items:center}
-.vb{padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;color:#0b0820;background:linear-gradient(135deg,var(--cy),var(--vio))}
+.vb{padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;color:var(--on);background:linear-gradient(135deg,var(--cy),var(--vio))}
 .ol{display:grid;gap:10px}
 .or{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-radius:16px;border:1px solid var(--line);background:var(--glass)}
 .oi b{font-size:17px}.m2{color:var(--mut);font-size:13.5px;margin-top:2px}
 .chip.sm{display:inline-block;margin-top:6px;padding:3px 10px;font-size:12.5px}
-a.btn.dl{flex:none;padding:10px 20px;border-radius:999px;font-weight:800;color:#0b0820;background:linear-gradient(135deg,var(--cy),var(--vio));border:0}
+a.btn.dl{flex:none;padding:10px 20px;border-radius:999px;font-weight:800;color:var(--on);background:linear-gradient(135deg,var(--cy),var(--vio));border:0}
 .oldlink{display:inline-block;margin-top:10px;color:var(--cy);font-size:14px;text-decoration:underline;text-underline-offset:4px}
 .foot{margin-top:40px;text-align:center;color:var(--mut);font-size:13.5px}
 .foot .row{justify-content:center;margin-bottom:14px}
-.foot a.btn{display:inline-block;padding:10px 18px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.07);color:var(--ink);font-weight:700}
-.stick{position:fixed;z-index:5;inset-inline:12px;bottom:max(12px,env(safe-area-inset-bottom));max-width:520px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px 10px 14px;border-radius:999px;border:1px solid var(--line);background:rgba(14,11,34,.82);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 14px 40px -12px rgba(0,0,0,.8)}
+.foot a.btn{display:inline-block;padding:10px 18px;border-radius:12px;border:1px solid var(--line);background:color-mix(in srgb,var(--ink) 7%,transparent);color:var(--ink);font-weight:700}
+.stick{position:fixed;z-index:5;inset-inline:12px;bottom:max(12px,env(safe-area-inset-bottom));max-width:520px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px 10px 14px;border-radius:999px;border:1px solid var(--line);background:color-mix(in srgb,var(--void) 84%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 14px 40px -12px rgba(0,0,0,.8)}
 .stick span{font-weight:700;padding-inline-start:6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.stick .cta{font-size:15px;padding:10px 20px;animation:none;white-space:nowrap;flex:none}
 @supports (animation-timeline:scroll()){.stick{opacity:0;pointer-events:none;animation:stk linear both;animation-timeline:scroll(root);animation-range:140px 320px}}
 @keyframes stk{to{opacity:1;pointer-events:auto}}
 @media(min-width:900px){.stick{display:none}body{padding-bottom:32px}}
+#lg stop:first-child{stop-color:var(--vio)}#lg stop:last-child{stop-color:var(--cy)}
 `;
 
 // public image files uploaded from the panel (launcher picture, screenshots): served by random id, only PNG/JPEG/WebP
@@ -205,7 +221,7 @@ export async function downloadPage(env) {
     paras(c.faq).length ? '<section class="sec"><h2>أسئلة شائعة</h2>' + faqHtml(c.faq) + "</section>" : "",
   ].join("");
   const title = esc(c.name) + (c.version ? " " + esc(c.version) : "") + " — تحميل";
-  const html = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#07060f"><title>' + title + '</title><meta name="description" content="' + esc(c.tagline) + '"><meta property="og:title" content="' + title + '"><meta property="og:description" content="' + esc(c.tagline) + '"><meta property="og:type" content="website"><style nonce="' + nonce + '">' + BASE_CSS + PAGE_CSS + '</style></head><body class="in"><main class="wrap"><header class="hero">' + logoHtml + '<h1 class="hname">' + esc(c.name) + '</h1><p class="tagl">' + esc(c.tagline) + '</p><div class="chips">' + chips + "</div>" + (c.notice ? '<div class="notice">' + esc(c.notice) + "</div>" : "") + cta + '<p class="sub">ملف APK' + (c.size ? " · " + esc(c.size) : "") + (c.platform ? " · " + esc(c.platform) : "") + "</p>" + (hasOld ? '<a class="oldlink" href="#old">جوالك ضعيف؟ حمّل إصدارًا أقدم</a>' : "") + "</header>" + sections + '<footer class="foot"><div class="row"><a class="btn" href="/report">بلّغ عن مشكلة</a></div><p>' + esc(c.footer) + "</p></footer></main>" + (url ? '<div class="stick"><span>' + (c.version ? "الإصدار " + esc(c.version) : "BlockComet") + '</span><a class="cta" href="' + esc(url) + '" rel="noopener noreferrer nofollow">' + btn + "</a></div>" : "") + "</body></html>";
+  const html = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="' + esc(normTheme(c.theme).void) + '"><title>' + title + '</title><meta name="description" content="' + esc(c.tagline) + '"><meta property="og:title" content="' + title + '"><meta property="og:description" content="' + esc(c.tagline) + '"><meta property="og:type" content="website"><style nonce="' + nonce + '">' + BASE_CSS + PAGE_CSS + themeCss(c.theme) + '</style></head><body class="in"><main class="wrap"><header class="hero">' + logoHtml + '<h1 class="hname">' + esc(c.name) + '</h1><p class="tagl">' + esc(c.tagline) + '</p><div class="chips">' + chips + "</div>" + (c.notice ? '<div class="notice">' + esc(c.notice) + "</div>" : "") + cta + '<p class="sub">ملف APK' + (c.size ? " · " + esc(c.size) : "") + (c.platform ? " · " + esc(c.platform) : "") + "</p>" + (hasOld ? '<a class="oldlink" href="#old">جوالك ضعيف؟ حمّل إصدارًا أقدم</a>' : "") + "</header>" + sections + '<footer class="foot"><div class="row"><a class="btn" href="/report">بلّغ عن مشكلة</a></div><p>' + esc(c.footer) + "</p></footer></main>" + (url ? '<div class="stick"><span>' + (c.version ? "الإصدار " + esc(c.version) : "BlockComet") + '</span><a class="cta" href="' + esc(url) + '" rel="noopener noreferrer nofollow">' + btn + "</a></div>" : "") + "</body></html>";
   return new Response(html, { headers: { "content-type": "text/html; charset=utf-8", "content-security-policy": csp, ...SEC } });
 }
 
@@ -224,7 +240,7 @@ function checkUrl(v, hosts, admin) {
 }
 
 export async function siteAdmin(p, env, ip, sess, can, body, actor, no, req) {
-  if (p !== "site" && p !== "site-save" && p !== "site-img-upload") return null;
+  if (p !== "site" && p !== "site-save" && p !== "site-img-upload" && p !== "site-release") return null;
   const admin = sess.role === "admin";
   if (!(admin || can("site") || can("dllink"))) return no();
   if (p === "site-img-upload") {
@@ -243,13 +259,55 @@ export async function siteAdmin(p, env, ip, sess, can, body, actor, no, req) {
     return json({ ok: true, id });
   }
   const st = await load(env);
-  if (p === "site") return json({ cfg: merged(st), hosts: admin ? hostsOf(st).join("\n") : null, by: st.by || "", t: st.t || 0, canSite: admin || can("site"), canLink: admin || can("dllink"), admin });
+  if (p === "site-release") { // publish a new version: the current one moves to the old-versions list
+    if (!(admin || can("dllink"))) return no();
+    const cur = merged(st);
+    const ver = norm(body.version).slice(0, 30), raw = norm(body.url);
+    if (!ver) return json({ error: "اكتب رقم الإصدار الجديد" }, 400);
+    if (!raw) return json({ error: "اكتب رابط التحميل الجديد" }, 400);
+    let url;
+    try { url = checkUrl(raw.slice(0, 600), hostsOf(st), admin); } catch (e) { if (typeof e === "string") return json({ error: e }, 400); throw e; }
+    if (norm(cur.version) && ver.toLowerCase() === norm(cur.version).toLowerCase()) return json({ error: "هذا هو الإصدار الحالي نفسه" }, 400);
+    const old = Array.isArray(cur.old) ? cur.old.slice() : [];
+    let archived = "";
+    if (cur.url && norm(cur.version)) {
+      const entry = { v: norm(cur.version).slice(0, 30), date: norm(cur.date).slice(0, 40), size: norm(cur.size).slice(0, 30), url: cur.url, note: norm(body.archiveNote).slice(0, 80) };
+      const at = old.findIndex((o) => o.v === entry.v);
+      if (at >= 0) old.splice(at, 1);
+      old.unshift(entry); archived = entry.v;
+    }
+    if (old.length > MAX_OLD) old.length = MAX_OLD;
+    const nx = { ...st, old, url, version: ver, date: norm(body.date).slice(0, 40), size: norm(body.size).slice(0, 30) };
+    const notes = norm(body.notes);
+    if (notes) {
+      if (!(admin || can("site"))) return no();
+      const ls = notes.split("\n").map((x) => x.trim()).filter(Boolean).map((x) => (/^[-•*]\s/.test(x) ? x : "- " + x));
+      nx.notes = ("## " + ver + "\n" + ls.join("\n") + (cur.notes ? "\n" + cur.notes : "")).slice(0, MAXLEN.notes);
+    }
+    nx.by = actor; nx.t = Date.now();
+    await env.SKINS.put(KEY, JSON.stringify(nx));
+    await logEvent(env, { type: "site_release", ip, target: ver, reason: archived ? archived + " → قائمة القديمة" : "", by: actor });
+    return json({ ok: true, archived });
+  }
+  if (p === "site") return json({ cfg: { ...merged(st), theme: normTheme(st.theme) }, themeDefaults: DEFAULT_THEME, hosts: admin ? hostsOf(st).join("\n") : null, by: st.by || "", t: st.t || 0, canSite: admin || can("site"), canLink: admin || can("dllink"), admin });
   const cur = merged(st), next = { ...st }, changed = [];
   const f = body.fields && typeof body.fields === "object" ? body.fields : {};
   try {
     const imgExists = async (id) => (await env.SKINS.list({ prefix: "simg:" + id, limit: 1 })).keys.length > 0;
     for (const k of Object.keys(f)) {
       if (!(k in GROUP)) continue;
+      if (k === "theme") {
+        if (!f.theme || typeof f.theme !== "object") throw "إعدادات الألوان غير صالحة";
+        for (const kk of THEME_KEYS) if (f.theme[kk] !== undefined && !HEX.test(String(f.theme[kk]))) throw "لون غير صالح: " + kk;
+        const t = normTheme(f.theme);
+        if (contrast(t.ink, t.void) < 4) throw "لون النص ما يظهر بوضوح على لون الخلفية، غيّر أحدهما";
+        if (contrast(t.ink, t.card) < 3) throw "لون النص ما يظهر بوضوح على لون البطاقات";
+        if (contrast(t.mut, t.void) < 2.5) throw "لون النص الخافت ما يظهر على الخلفية";
+        if (JSON.stringify(t) === JSON.stringify(normTheme(cur.theme))) continue;
+        if (!(admin || can("site"))) return no();
+        next.theme = t; changed.push("theme");
+        continue;
+      }
       if (k === "logo" || k === "shots" || k === "old") {
         let v;
         if (k === "logo") {
