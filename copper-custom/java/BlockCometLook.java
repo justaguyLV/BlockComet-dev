@@ -47,7 +47,7 @@ public final class BlockCometLook {
 
     private static final String[] MODES = {"system", "light", "dark"};
     private static final String[] SOURCES = {"dynamic", "default", "custom"};
-    private static final String[] SURFACES = {"tinted", "white", "gray", "graphite", "black"};
+    private static final String[] SURFACES = {"kodi", "tinted", "white", "gray", "graphite", "black"};
     private static final String[] CORNERS = {"sharp", "soft", "pill"};
 
     private BlockCometLook() {}

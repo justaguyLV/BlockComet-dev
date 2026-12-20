@@ -44,7 +44,8 @@ jobs:
   # Needs the repository secrets CLOUDFLARE_API_TOKEN (permissions: Workers Scripts Edit, Workers KV Storage Edit) and
   # CLOUDFLARE_ACCOUNT_ID. Without them this job is skipped and the launcher only reads the GitHub skin folder.
   skins-api:
-    if: ${{ !inputs.only_emulator }}
+    # test branches never redeploy the skin service
+    if: ${{ !inputs.only_emulator && github.ref_name != 'kodi-ui' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
@@ -347,10 +348,15 @@ jobs:
               --title "BlockComet Launcher $GITHUB_REF_NAME" --notes "$NOTES"
             echo "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/BlockComet.apk"
           else
-            gh release delete copper-latest --yes --cleanup-tag || true
-            gh release create copper-latest out/BlockComet.apk out/THIRD_PARTY_NOTICES.txt --prerelease --target "$GITHUB_SHA" \
-              --title "BlockComet Launcher (latest build)" --notes "$NOTES"
-            echo "https://github.com/$GITHUB_REPOSITORY/releases/download/copper-latest/BlockComet.apk"
+            TAG=copper-latest; TITLE="BlockComet Launcher (latest build)"
+            # a test branch gets its own release and never replaces the public download
+            if [[ "$GITHUB_REF_NAME" != "copper-custom" && "$GITHUB_REF_NAME" != "main" ]]; then
+              TAG="test-$GITHUB_REF_NAME"; TITLE="BlockComet test build ($GITHUB_REF_NAME)"
+            fi
+            gh release delete "$TAG" --yes --cleanup-tag || true
+            gh release create "$TAG" out/BlockComet.apk out/THIRD_PARTY_NOTICES.txt --prerelease --target "$GITHUB_SHA" \
+              --title "$TITLE" --notes "$NOTES"
+            echo "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/BlockComet.apk"
           fi
 
   emulator:

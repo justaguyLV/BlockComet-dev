@@ -16,6 +16,10 @@ Minecraft: Java Edition account that owns the game.
 Launcher code
 -------------
 * Copper Launcher (LGPL-3.0) - https://github.com/CopperLauncher/Copper-Android
+  What BlockComet takes from Copper Launcher: the whole launcher app. That is starting the game (Java runtimes,
+  renderers, input), the Microsoft, Ely.by and local account screens, instances and versions, the content browser and
+  manager (Modrinth and CurseForge), the world and mod managers, custom controls, the skin editor, the settings screens
+  and the layouts they use. BlockComet changes them with the scripts in the "copper-custom" folder and keeps the license.
 * MojoLauncher (derived from Amethyst / PojavLauncher) and PojavLauncher (LGPL-3.0) -
   https://github.com/PojavLauncherTeam/PojavLauncher
   The BlockComet changes (theme, Color Studio, fonts, share-my-look, hotbar fix, bundled instances, translations)

@@ -25,6 +25,15 @@ PY
 sed -i 's|\(<string name="app_short_name"[^>]*>\)[^<]*|\1BlockComet|' "$RES/values/strings.xml"
 grep -q ">BlockComet<" "$RES/values/strings.xml"
 
+# 1a. The colour source called "Copper" in the appearance settings is the app's own palette
+python3 - "$RES/values/theme_arrays.xml" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p, encoding="utf-8").read()
+assert "<item>Copper</item>" in s, "palette name not found: Copper changed?"
+open(p, "w", encoding="utf-8").write(s.replace("<item>Copper</item>", "<item>BlockComet</item>"))
+PY
+
 # 1b. Community link
 sed -i 's|\(<string name="social_media_invite"[^>]*>\)[^<]*|\1https://discord.gg/5fhcfW2Ge|' "$RES/values/strings.xml"
 grep -q "discord.gg/5fhcfW2Ge" "$RES/values/strings.xml"
@@ -35,20 +44,20 @@ sed -i 's|<color name="ic_launcher_background">#[0-9A-Fa-f]*</color>|<color name
 grep -q "1E88E5" "$RES/values/ic_launcher_background.xml"
 grep -q 'md_primary">#1E88E5' "$RES/values/colors.xml"
 
-# 2b. Defaults: the app's own palette (not the wallpaper colours) and the light (white) mode; both stay selectable in Settings
+# 2b. Defaults: the app's own palette (not the wallpaper colours) and the dark mode of the Kodi look; all stay selectable in Settings
 sed -i 's|PREF_COLOR_SOURCE, SOURCE_DYNAMIC|PREF_COLOR_SOURCE, SOURCE_DEFAULT|' "$JAVA/utils/ThemeManager.java"
-sed -i 's|getString(PREF_THEME_MODE, "system")|getString(PREF_THEME_MODE, "light")|' "$JAVA/utils/ThemeManager.java"
+sed -i 's|getString(PREF_THEME_MODE, "system")|getString(PREF_THEME_MODE, "dark")|' "$JAVA/utils/ThemeManager.java"
 python3 - "$RES/xml/pref_appearance.xml" <<'PY'
 import sys
 p = sys.argv[1]
 s = open(p, encoding="utf-8").read()
-s2 = s.replace('android:defaultValue="system"\n            android:key="theme_mode"', 'android:defaultValue="light"\n            android:key="theme_mode"', 1)
+s2 = s.replace('android:defaultValue="system"\n            android:key="theme_mode"', 'android:defaultValue="dark"\n            android:key="theme_mode"', 1)
 s2 = s2.replace('android:defaultValue="dynamic"\n            android:key="color_source"', 'android:defaultValue="default"\n            android:key="color_source"', 1)
 assert s2 != s, "preference defaults not found"
 open(p, "w", encoding="utf-8").write(s2)
 PY
 grep -q "SOURCE_DEFAULT" "$JAVA/utils/ThemeManager.java"
-grep -q '"light")' "$JAVA/utils/ThemeManager.java"
+grep -q '"dark")' "$JAVA/utils/ThemeManager.java"
 
 # 3. Look of the menus: much rounder shapes and a different typeface (the font files are fetched by the workflow)
 cat > "$RES/values/blockcomet_style.xml" <<'XML'
@@ -465,7 +474,7 @@ about_en = """<?xml version="1.0" encoding="utf-8"?>
     <string name="blockcomet_about_discord">Discord</string>
     <string name="blockcomet_about_licenses">Licenses</string>
     <string name="blockcomet_about_body"><![CDATA[
-<b>BlockComet Launcher</b> is a Minecraft: Java Edition launcher for Android, built on Copper Launcher (MojoLauncher / PojavLauncher, LGPL-3.0).<br><br>
+<b>BlockComet Launcher</b> is a Minecraft: Java Edition launcher for Android, built on Copper Launcher (MojoLauncher / PojavLauncher, LGPL-3.0). Most of the launcher comes from Copper Launcher: starting the game, the Microsoft, Ely.by and local accounts, instances, the content browser, custom controls, the skin editor and the settings. BlockComet adds the Kodi-style look, Color Studio, fonts, the Arabic translation, the bundled instances and the video recorder.<br><br>
 <b>Ready-to-play instances</b><br>
 Meteor 1.20.1, 1.20.2, 1.20.4, 1.20.6, 1.21.1 and the newest versions come pre-installed with the newest stable Fabric Loader, Fabric API, Meteor Client and performance mods (FerriteCore, Lithium, ModernFix, Krypton, Noisium, MemoryLeakFix and ScalableLux, wherever each one exists for that version).<br><br>
 <b>Getting started</b><br>
@@ -490,7 +499,7 @@ about_ar = """<?xml version="1.0" encoding="utf-8"?>
     <string name="blockcomet_about_discord">ديسكورد</string>
     <string name="blockcomet_about_licenses">التراخيص</string>
     <string name="blockcomet_about_body"><![CDATA[
-<b>BlockComet</b> مشغّل لماينكرافت: نسخة جافا على أندرويد، مبني على Copper Launcher (المبني على MojoLauncher وPojavLauncher بترخيص LGPL-3.0).<br><br>
+<b>BlockComet</b> مشغّل لماينكرافت: نسخة جافا على أندرويد، مبني على Copper Launcher (المبني على MojoLauncher وPojavLauncher بترخيص LGPL-3.0). معظم اللانشر من Copper Launcher: تشغيل اللعبة، وحسابات Microsoft وEly.by والمحلية، والنسخ، ومتصفح المحتوى، وأزرار التحكم، ومحرر الأسكن، والإعدادات. وأضاف BlockComet المظهر على طريقة Kodi، وColor Studio، والخطوط، والترجمة العربية، والنسخ الجاهزة، ومسجّل الفيديو.<br><br>
 <b>نسخ جاهزة للّعب</b><br>
 نسخ Meteor للإصدارات 1.20.1 و1.20.2 و1.20.4 و1.20.6 و1.21.1 وأحدث الإصدارات مثبّتة مسبقًا مع أحدث Fabric Loader مستقر، وFabric API، وMeteor Client، ومودات الأداء (FerriteCore وLithium وModernFix وKrypton وNoisium وMemoryLeakFix وScalableLux، حيثما توفّر كل مود لذلك الإصدار).<br><br>
 <b>البداية</b><br>
@@ -582,6 +591,7 @@ python3 "$HERE/gen_notices.py" "$P/app_mojo/src/main/assets" "$HERE" "$SOURCE_UR
 
 # 9. More customisation: surface/background style, corner roundness and font, each independent of the accent colour
 python3 "$HERE/look.py" "$RES" "$JAVA"
+python3 "$HERE/kodi.py" "$RES"
 
 # 10. Color Studio: exact colours chosen by the user (own screen, own module)
 python3 "$HERE/studio.py" "$RES" "$JAVA" "$MANIFEST" "$HERE"

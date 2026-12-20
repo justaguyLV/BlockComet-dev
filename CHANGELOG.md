@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+* New default look, in the style of Kodi: dark blue-gray surfaces, Kodi-blue accent, flat menu rows with a coloured focus bar,
+  flat panels and small corners. It is an option in Settings (Background and surfaces, Corner roundness), so the old looks, Color
+  Studio and the fonts still work. Every feature of the old interface is still there.
+* The word "Copper" no longer shows in the appearance settings (the colour source is now called BlockComet). It stays only in
+  the About and Licenses screens, which now say what BlockComet takes from Copper Launcher.
 * Removed the Horizon (Rust) button from the main menu.
 * Skins for local accounts: the launcher now writes the CustomSkinLoader configuration itself (own skin, then the shared
   BlockComet skin registry, then Mojang), applies the classic/slim model of the chosen skin, and removes a stale skin file when

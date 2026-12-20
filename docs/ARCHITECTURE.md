@@ -8,6 +8,7 @@ copper-custom/
   apply.sh            runs every step below on a Copper checkout
   gen_palette.py      blue/white Material 3 palette (light and dark)
   look.py             surface styles and corner roundness (theme overlays)
+  kodi.py             the Kodi-style look: flat menu rows with a focus bar, flat panels (default look)
   studio.py           Color Studio wiring (resources, activity, settings entry)
   fonts.py            font families, overlays, Arabic default, font import entry
   look_share.py       "Share my look" entries
