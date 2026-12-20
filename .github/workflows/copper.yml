@@ -8,7 +8,7 @@ name: BlockComet on Copper
 
 on:
   push:
-    branches: [copper-custom, main]
+    branches: [copper-custom, main, kodi-layout]
     tags: ['v*']
     paths-ignore:
       - '**.md'
@@ -45,7 +45,7 @@ jobs:
   # CLOUDFLARE_ACCOUNT_ID. Without them this job is skipped and the launcher only reads the GitHub skin folder.
   skins-api:
     # test branches never redeploy the skin service
-    if: ${{ !inputs.only_emulator && github.ref_name != 'kodi-ui' }}
+    if: ${{ !inputs.only_emulator && !startsWith(github.ref_name, 'kodi-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:

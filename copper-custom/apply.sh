@@ -592,6 +592,7 @@ python3 "$HERE/gen_notices.py" "$P/app_mojo/src/main/assets" "$HERE" "$SOURCE_UR
 # 9. More customisation: surface/background style, corner roundness and font, each independent of the accent colour
 python3 "$HERE/look.py" "$RES" "$JAVA"
 python3 "$HERE/kodi.py" "$RES"
+python3 "$HERE/kodi_layout.py" "$RES"
 
 # 10. Color Studio: exact colours chosen by the user (own screen, own module)
 python3 "$HERE/studio.py" "$RES" "$JAVA" "$MANIFEST" "$HERE"

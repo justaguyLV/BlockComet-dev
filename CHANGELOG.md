@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+* Kodi-style layout: dark flat sidebar with the app icon and name on top, bigger left-aligned menu rows, a solid accent band on the focused or pressed row, and a content pane with a soft blue glow. Layout and drawables only; every button keeps its function.
 * New default look, in the style of Kodi: dark blue-gray surfaces, Kodi-blue accent, flat menu rows with a coloured focus bar,
   flat panels and small corners. It is an option in Settings (Background and surfaces, Corner roundness), so the old looks, Color
   Studio and the fonts still work. Every feature of the old interface is still there.
